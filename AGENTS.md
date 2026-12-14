@@ -26,6 +26,7 @@ npm ci
 npm run dev                         # app against the live testnet contracts, no env vars
 npm run build                       # type-check + production build
 npm run bindings                    # regenerate TS clients after a contract change (needs a build first)
+CHROME=/path/to/chrome npm run e2e  # end-to-end against the live contracts (app running on BASE, default :5173)
 ```
 
 ## Environment

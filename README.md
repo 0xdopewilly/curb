@@ -60,6 +60,7 @@ git clone https://github.com/0xdopewilly/curb && cd curb
 
 # the app, against the live testnet contracts
 cd web && npm ci && npm run dev          # http://localhost:5173
+CHROME=/path/to/chrome npm run e2e       # second terminal: a first-time visitor's whole flow, real txs
 
 # the contracts: 49 tests, including property tests
 cd .. && cargo test
