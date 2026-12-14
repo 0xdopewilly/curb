@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { network } from "../config";
 import { useLedger } from "../hooks/useChain";
 import { short } from "../lib/format";
 import { explorer } from "../lib/stellar";
 import { useTheme } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
+import { PageLink, Ticker, useIndicator } from "./motion";
 import { useToast } from "./Toasts";
 
 const SECTIONS = [
@@ -29,7 +30,14 @@ function useActiveSection(enabled: boolean): string {
       const el = document.getElementById(s.id);
       if (el) io.observe(el);
     }
-    return () => io.disconnect();
+    // At the top of the page the hero is the exit: keep Exit lit there.
+    const hero = document.querySelector(".hero");
+    const top = new IntersectionObserver(([e]) => e.isIntersecting && setActive("window"), { threshold: 0.6 });
+    if (hero) top.observe(hero);
+    return () => {
+      io.disconnect();
+      top.disconnect();
+    };
   }, [enabled]);
   return active;
 }
@@ -40,38 +48,49 @@ export function Nav() {
   const active = useActiveSection(!onDocs);
   const ledger = useLedger();
   const [theme, toggleTheme] = useTheme();
+  const pills = useIndicator<HTMLDivElement>(onDocs ? "docs" : active);
+  const [spun, setSpun] = useState(false);
 
   return (
     <nav className="nav" aria-label="Main">
-      <Link to="/" className="brand mi" aria-label="Curb home">
+      <PageLink to="/" className="brand mi" aria-label="Curb home">
         <span className="brand-dot" aria-hidden="true" />
         Curb
-      </Link>
-      <div className="pills">
+      </PageLink>
+      <div className="pills seg" ref={pills}>
         {SECTIONS.map((s) => (
-          <Link key={s.id} to={`/#${s.id}`} className={`pill${!onDocs && active === s.id ? " on" : ""}`}>
+          <PageLink key={s.id} to={`/#${s.id}`} className={`pill${!onDocs && active === s.id ? " on" : ""}`}>
             {s.label}
-          </Link>
+          </PageLink>
         ))}
-        <Link to="/docs" className={`pill${onDocs ? " on" : ""}`}>
+        <PageLink to="/docs" className={`pill${onDocs ? " on" : ""}`}>
           Docs
-        </Link>
+        </PageLink>
       </div>
       <div className="nav-right">
         <a className="live-chip pm" href={`${network.explorer}/ledger/${ledger.data?.sequence ?? ""}`} target="_blank" rel="noreferrer">
           <span className="live-dot" aria-hidden="true" />
-          TESTNET<span className="ledger"> · LEDGER {ledger.data ? ledger.data.sequence.toLocaleString("en-US") : "…"}</span>
+          TESTNET
+          <span className="ledger">
+            {" · LEDGER "}
+            {ledger.data ? <Ticker value={ledger.data.sequence.toLocaleString("en-US")} /> : "…"}
+          </span>
         </a>
-        <button className="icon-btn" onClick={toggleTheme} aria-label={theme === "night" ? "Switch to day theme" : "Switch to night theme"}>
+        <button
+          className="icon-btn theme-btn"
+          onClick={(e) => {
+            setSpun(true);
+            toggleTheme(e);
+          }} aria-label={theme === "night" ? "Switch to day theme" : "Switch to night theme"}>
           {theme === "night" ? (
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <svg key="sun" className={`theme-icon${spun ? " spin" : ""}`} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
               <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
                 <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
               </g>
             </svg>
           ) : (
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <svg key="moon" className={`theme-icon${spun ? " spin" : ""}`} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
             </svg>
           )}

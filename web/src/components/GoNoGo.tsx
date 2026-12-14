@@ -5,6 +5,7 @@ import { Verdict } from "../contracts/pool";
 import type { PoolView } from "../hooks/useChain";
 import { duration, navText, pct, short } from "../lib/format";
 import { FUND, horizon, USDC } from "../lib/stellar";
+import { Flap, useIndicator } from "./motion";
 
 type Drill = "live" | "spike" | "stale" | "jump";
 
@@ -77,6 +78,7 @@ export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number 
     { label: "DEX PRICE", detail: dex, status: "IGNORED", color: "var(--muted)" },
   ];
 
+  const drills = useIndicator<HTMLDivElement>(drill);
   const verdictText =
     drill === "live" && p?.verdict === Verdict.Paused
       ? "Hold · the pool is paused"
@@ -94,7 +96,7 @@ export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number 
           oracle and about $10M walked out. Curb never reads the DEX price. Try it:
         </p>
       </div>
-      <div className="chips" role="group" aria-label="Guard drills">
+      <div className="chips seg" role="group" aria-label="Guard drills" ref={drills}>
         {DRILLS.map(([id, label]) => (
           <button key={id} className={`chip pm${drill === id ? " on" : ""}`} onClick={() => setDrill(id)}>
             {label}
@@ -110,11 +112,13 @@ export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number 
             </span>
             <span className="status" style={{ color: r.color }}>
               <i />
-              {r.status}
+              <Flap text={r.status} />
             </span>
           </div>
         ))}
-        <div className={`verdict mi ${go ? "go" : "hold"}`}>{verdictText}</div>
+        <div className={`verdict mi ${go ? "go" : "hold"}`} key={go ? "go" : "hold"}>
+          <Flap text={verdictText} />
+        </div>
       </div>
       <span className="pm" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         {drill === "live" ? (

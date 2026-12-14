@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useIndicator } from "../components/motion";
 import { deployment, FUND_LABEL, links } from "../config";
 import { explorer } from "../lib/stellar";
 
@@ -21,12 +23,39 @@ function Id({ id, kind = "contract" }: { id: string; kind?: "contract" | "accoun
   );
 }
 
+/** The section being read: the last heading above the upper third of the screen. */
+function useReading(): string {
+  const [id, setId] = useState<string>(SECTIONS[0][0]);
+  useEffect(() => {
+    let raf = 0;
+    const pick = () => {
+      raf = 0;
+      let cur: string = SECTIONS[0][0];
+      for (const [s] of SECTIONS) {
+        const el = document.getElementById(s);
+        if (el && el.getBoundingClientRect().top < innerHeight * 0.33) cur = s;
+      }
+      setId(cur);
+    };
+    const onScroll = () => (raf ||= requestAnimationFrame(pick));
+    pick();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return id;
+}
+
 export function Docs() {
+  const reading = useReading();
+  const toc = useIndicator<HTMLElement>(reading);
   return (
     <main className="docs">
-      <nav className="toc" aria-label="Docs sections">
+      <nav className="toc seg" aria-label="Docs sections" ref={toc}>
         {SECTIONS.map(([id, label]) => (
-          <a key={id} href={`#${id}`}>
+          <a key={id} href={`#${id}`} className={reading === id ? "on" : undefined} aria-current={reading === id ? "location" : undefined}>
             {label}
           </a>
         ))}

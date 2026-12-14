@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useCalendar, useNow } from "../hooks/useChain";
 import { isOpen, windowAt } from "../lib/calendar";
 import { etLabel } from "../lib/format";
+import { Flap, PageLink } from "./motion";
+
+const TITLE = "Exit velocity for tokenized funds".split(" ");
 
 /** Fired after a successful exit: the hero coin leaves orbit. */
 export const LAUNCH_EVENT = "curb:launch";
@@ -37,12 +39,24 @@ export function Hero() {
       <span key={launch} className={`hero-coin${launch ? " go" : ""}`} aria-hidden="true" />
       <div className="hero-copy">
         <span className="eyebrow pm">
-          {clockTag}
-          {open
-            ? `ISSUER WINDOW OPEN · CLOSES ${etLabel(w.closesAt, offset)}`
-            : `ISSUER CLOSED UNTIL ${etLabel(w.opensAt, offset)} · CURB OPEN`}
+          <Flap
+            text={
+              clockTag +
+              (open
+                ? `ISSUER WINDOW OPEN · CLOSES ${etLabel(w.closesAt, offset)}`
+                : `ISSUER CLOSED UNTIL ${etLabel(w.opensAt, offset)} · CURB OPEN`)
+            }
+          />
         </span>
-        <h1 className="mi">Exit velocity for tokenized funds</h1>
+        <h1 className="mi" aria-label={TITLE.join(" ")}>
+          {TITLE.map((word, k) => (
+            <span key={k}>
+              <span className="w" aria-hidden="true">
+                <span style={{ ["--k" as string]: k }}>{word}</span>
+              </span>{" "}
+            </span>
+          ))}
+        </h1>
         <p className="lede">
           {weekly
             ? "A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then waits for the window so you don’t have to."
@@ -58,9 +72,9 @@ export function Hero() {
           <a href="#fuel" className="btn-link">
             Lend USDC to the pool
           </a>
-          <Link to="/docs" className="btn-link">
+          <PageLink to="/docs" className="btn-link">
             How it works
-          </Link>
+          </PageLink>
         </div>
       </div>
     </section>

@@ -4,7 +4,16 @@ import { useActivity, useTickets, type ActivityRow, type PoolView } from "../hoo
 import { isOpen, windowAt, type Calendar } from "../lib/calendar";
 import { compact, duration, etLabel, money, navText, short } from "../lib/format";
 import { explorer } from "../lib/stellar";
+import { Flap, useInView } from "./motion";
 import { Reveal } from "./Reveal";
+
+/** Where each stage sits along the trajectory, as a share of its length: the comet lights them as it passes. */
+const NODES = [
+  { x: 150, y: 164, f: 0.131, c: "var(--accent)" },
+  { x: 450, y: 70, f: 0.382, c: "var(--lilac)" },
+  { x: 750, y: 70, f: 0.618, c: "var(--lilac)" },
+  { x: 1050, y: 164, f: 0.869, c: "var(--accent)" },
+];
 
 const PATH =
   "M0 230 L40 212 L80 194 L120 177 L160 160 L200 144 L240 129 L280 115 L320 102 L360 91 L400 81 L440 72 L480 66 L520 61 L560 58 L600 57 L640 58 L680 61 L720 66 L760 72 L800 81 L840 91 L880 102 L920 115 L960 129 L1000 144 L1040 160 L1080 177 L1120 194 L1160 212 L1200 230";
@@ -27,6 +36,8 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
   const list = tickets.data ?? [];
   const ready = list.filter((t) => !t.claimed && Number(t.settles_at) <= now);
 
+  const traj = useInView<SVGSVGElement>();
+  const board = useInView<HTMLDivElement>();
   const crankable = (held > 0n && open) || ready.length > 0;
   const crankWhy = ready.length
     ? `${ready.length} ticket${ready.length > 1 ? "s" : ""} ready to collect`
@@ -52,13 +63,15 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
         </div>
       </Reveal>
 
-      <svg className="trajectory" viewBox="0 0 1200 240" width="100%" aria-hidden="true">
+      <svg className="trajectory" viewBox="0 0 1200 240" width="100%" aria-hidden="true" ref={traj}>
         <path className="path" d={PATH} />
         <path className="comet" pathLength={1000} d={PATH} />
-        <circle cx="150" cy="164" r="7" fill="var(--accent)" />
-        <circle cx="450" cy="70" r="7" fill="var(--lilac)" />
-        <circle cx="750" cy="70" r="7" fill="var(--lilac)" />
-        <circle cx="1050" cy="164" r="7" fill="var(--accent)" />
+        {NODES.map((n, k) => (
+          <g key={n.x} style={{ ["--k" as string]: k, ["--t" as string]: `${((n.f - 0.04) * 7).toFixed(2)}s` }}>
+            <circle className="ping" cx={n.x} cy={n.y} r="7" fill="none" stroke={n.c} strokeWidth="1.5" />
+            <circle className="node" cx={n.x} cy={n.y} r="7" fill={n.c} />
+          </g>
+        ))}
       </svg>
 
       <div className="stages">
@@ -83,7 +96,7 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
               from the pool and desk contracts
             </span>
           </div>
-          <div className="board pm">
+          <div className="board pm stagger" ref={board}>
             <div className="board-row head">
               <span>FLIGHT</span>
               <span>SHARES</span>
@@ -96,7 +109,7 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
               <span>{pool ? money(pool.state.held_value) : "…"}</span>
               <span className="status" style={{ color: held > 0n ? "var(--lilac)" : "var(--muted)" }}>
                 <i />
-                {held === 0n ? "EMPTY" : open ? "WINDOW OPEN" : "AWAITING WINDOW"}
+                <Flap text={held === 0n ? "EMPTY" : open ? "WINDOW OPEN" : "AWAITING WINDOW"} />
               </span>
             </div>
             {list.map((t) => {
@@ -114,7 +127,7 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
                   <span>{money(t.payout)}</span>
                   <span className="status" style={{ color: due ? "var(--accent-ink)" : "var(--lilac)" }}>
                     <i />
-                    {due ? "SPLASHDOWN READY" : `RE‑ENTRY · ${etLabel(Number(t.settles_at), offset)}`}
+                    <Flap text={due ? "SPLASHDOWN READY" : `RE‑ENTRY · ${etLabel(Number(t.settles_at), offset)}`} />
                   </span>
                 </div>
               );
@@ -154,7 +167,7 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
           <div className="feed pm">
             {activity.isLoading && <span className="note">Reading events…</span>}
             {activity.data?.length === 0 && <span className="note">No activity yet.</span>}
-            {activity.data?.slice(0, 9).map((row) => <FeedRow key={row.id} row={row} now={now} />)}
+            {activity.data?.slice(0, 9).map((row, k) => <FeedRow key={row.id} row={row} now={now} k={k} />)}
           </div>
         </div>
       </div>
@@ -162,7 +175,7 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
   );
 }
 
-function FeedRow({ row, now }: { row: ActivityRow; now: number }) {
+function FeedRow({ row, now, k }: { row: ActivityRow; now: number; k: number }) {
   const e = row.event;
   let text: string;
   switch (e.kind) {
@@ -186,7 +199,7 @@ function FeedRow({ row, now }: { row: ActivityRow; now: number }) {
       break;
   }
   return (
-    <div className="feed-row">
+    <div className="feed-row" style={{ ["--k" as string]: k }}>
       <span>{text}</span>
       <a href={explorer.tx(row.hash)} target="_blank" rel="noreferrer" title={`Ledger ${row.ledger}`}>
         {duration(now - row.at)} ago ↗

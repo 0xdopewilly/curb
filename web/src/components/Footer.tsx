@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
 import { deployment, links } from "../config";
 import { short } from "../lib/format";
 import { explorer } from "../lib/stellar";
+import { PageLink, useInView } from "./motion";
 
 export function Footer() {
+  const mark = useInView<HTMLDivElement>("0px");
   return (
     <>
       <section aria-label="Footer" className="foot">
@@ -17,12 +18,12 @@ export function Footer() {
           <span>The demo fund and its issuer desk are mocks. USDC is Circle's real testnet USDC.</span>
         </div>
         <div className="foot-links">
-          <Link to="/docs">Docs</Link>
+          <PageLink to="/docs">Docs</PageLink>
           <a href={links.repo} target="_blank" rel="noreferrer">GitHub</a>
           <a href={links.runIt} target="_blank" rel="noreferrer">Run it yourself</a>
         </div>
       </section>
-      <div className="wordmark" aria-hidden="true">
+      <div className="wordmark" aria-hidden="true" ref={mark}>
         <div>curb</div>
       </div>
     </>

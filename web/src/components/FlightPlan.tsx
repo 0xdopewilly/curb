@@ -10,6 +10,10 @@ import { exitMath } from "../lib/pricing";
 import { explorer } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 import { LAUNCH_EVENT } from "./Hero";
+import { Swap, Ticker } from "./motion";
+
+/** Sparks thrown off when an exit lands: angle and reach for each. */
+const SPARKS = Array.from({ length: 18 }, (_, i) => ({ a: i * 20 + (i % 3) * 6, d: 70 + ((i * 37) % 70) }));
 
 /** Slippage allowed between the quote and the ledger: 5 bps. */
 const TOLERANCE = 2_000n;
@@ -111,8 +115,13 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
             tx {landed.hash.slice(0, 8)}… ↗
           </a>
         </div>
-        <span className="pm" style={{ fontSize: 44, lineHeight: 1.1 }}>
-          {money(landed.out)} <span style={{ fontSize: 18, color: "var(--muted)" }}>USDC</span>
+        <span className="pm landed-sum" style={{ fontSize: 44, lineHeight: 1.1 }}>
+          <span className="burst" aria-hidden="true">
+            {SPARKS.map((p, i) => (
+              <i key={i} style={{ ["--a" as string]: `${p.a}deg`, ["--d" as string]: `${p.d}px`, ["--k" as string]: i }} />
+            ))}
+          </span>
+          <Ticker value={money(landed.out)} /> <span style={{ fontSize: 18, color: "var(--muted)" }}>USDC</span>
         </span>
         <span className="body">
           In your wallet. Your {compact(landed.shares)} {FUND_LABEL} are now in orbit, queued for the issuer’s next window.
@@ -176,8 +185,8 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
       <label className="field-label">
         <span>You receive now</span>
         <span className="field">
-          <span className="pm big" style={{ color: m && !halted && m.out <= free ? "var(--accent-ink)" : "var(--muted)" }}>
-            {m ? money(m.out) : "0.00"}
+          <span className="pm big" style={{ color: m && !halted && m.out <= free ? "var(--accent-ink)" : "var(--muted)", transition: "color 0.3s" }}>
+            <Ticker value={m ? money(m.out) : "0.00"} />
           </span>
           <span className="token pm">USDC</span>
         </span>
@@ -186,22 +195,22 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
       <div className="facts pm">
         <div>
           <span className="k">NAV</span>
-          <span>{nav > 0n ? navText(nav) : "…"}</span>
+          <Ticker value={nav > 0n ? navText(nav) : "…"} />
         </div>
         <div>
           <span className="k">FEE</span>
-          <span>{m ? bpsText(Number(m.feePpm)) : pool ? bpsText(pool.state.fee_ppm_now) : "…"}</span>
+          <Ticker value={m ? bpsText(Number(m.feePpm)) : pool ? bpsText(pool.state.fee_ppm_now) : "…"} />
         </div>
         <div>
           <span className="k">NAV AGE</span>
-          <span style={{ color: tooOld ? "var(--red)" : undefined }}>{pool ? duration(navAge) : "…"}</span>
+          <Ticker value={pool ? duration(navAge) : "…"} style={{ color: tooOld ? "var(--red)" : undefined }} />
         </div>
       </div>
 
       {onboarding && (
         <div className="checklist" aria-label="Wallet pre-flight">
           {steps.map((s, i) => (
-            <div key={s.label} className={`check${s.done ? " done" : i === nextStep ? " next" : ""}`}>
+            <div key={s.label} className={`check${s.done ? " done" : i === nextStep ? " next" : ""}`} style={{ ["--k" as string]: i }}>
               <span className="dot" aria-hidden="true">
                 {s.done && (
                   <svg width="10" height="10" viewBox="0 0 10 10">
@@ -221,7 +230,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
         onClick={action.run}
         aria-busy={action.busy}
       >
-        {action.busy ? "Waiting for the ledger…" : action.text}
+        <Swap text={action.busy ? "Waiting for the ledger…" : action.text} busy={action.busy} />
       </button>
 
       <p className="note">

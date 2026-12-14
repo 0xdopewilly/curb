@@ -4,6 +4,7 @@ import { useAccount, useLpBalance, type PoolView } from "../hooks/useChain";
 import { bpsText, money, parseUnits, pct } from "../lib/format";
 import { assetsForShares, feePpm, sharesForDeposit } from "../lib/pricing";
 import { useWallet } from "../lib/wallet";
+import { Swap, Ticker, useIndicator } from "./motion";
 
 const fx = (u: number) => 40 + u * 370;
 
@@ -31,7 +32,7 @@ function FeeCurve({ pool, afterBps }: { pool: PoolView; afterBps: number | null 
         <text x="384" y="164">100%</text>
         <text x="180" y="164">POOL FILLED</text>
       </g>
-      <path className="curve" d={d} />
+      <path className="curve" d={d} pathLength={1} />
       <line className="guide" x1={fx(u0)} y1="20" x2={fx(u0)} y2="140" />
       <circle className="now" cx={fx(u0)} cy={fy(u0)} r="6" />
       {u1 !== null && <circle className="after" cx={fx(u1)} cy={fy(u1)} r="5" />}
@@ -47,6 +48,8 @@ export function Fuel({ pool, afterBps }: { pool: PoolView | undefined; afterBps:
   const [tab, setTab] = useState<"lend" | "withdraw">("lend");
   const [amount, setAmount] = useState("1,000");
   const [share, setShare] = useState(100);
+  const tabs = useIndicator<HTMLDivElement>(tab);
+  const chips = useIndicator<HTMLDivElement>(share);
 
   const s = pool?.state;
   const usedBps = s?.utilization_bps ?? 0;
@@ -90,30 +93,36 @@ export function Fuel({ pool, afterBps }: { pool: PoolView | undefined; afterBps:
       <div className="card" style={{ padding: 24 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div className="pm muted" style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-            <span>IN ORBIT {pct(usedBps)}</span>
-            <span>FREE FUEL {pct(10_000 - usedBps)}</span>
+            <span>
+              IN ORBIT <Ticker value={pct(usedBps)} />
+            </span>
+            <span>
+              FREE FUEL <Ticker value={pct(10_000 - usedBps)} />
+            </span>
           </div>
           <div className="meter" role="meter" aria-valuenow={usedBps / 100} aria-valuemin={0} aria-valuemax={100} aria-label="Pool utilization">
-            <span style={{ width: pct(usedBps, 2) }} />
+            <span style={{ transform: `scaleX(${usedBps / 10_000})` }} />
           </div>
         </div>
         {pool && <FeeCurve pool={pool} afterBps={afterBps} />}
         <div className="facts pm">
           <div>
             <span className="k">FEE NOW</span>
-            <span>{s ? bpsText(s.fee_ppm_now) : "…"}</span>
+            <Ticker value={s ? bpsText(s.fee_ppm_now) : "…"} />
           </div>
           <div>
             <span className="k">AFTER YOUR EXIT</span>
-            <span style={{ color: "var(--accent-ink)" }}>{pool && afterBps !== null ? bpsText(Number(feePpm(pool.fee, BigInt(afterBps)))) : "…"}</span>
+            <Ticker style={{ color: "var(--accent-ink)" }} value={pool && afterBps !== null ? bpsText(Number(feePpm(pool.fee, BigInt(afterBps)))) : "…"} />
           </div>
           <div>
             <span className="k">POOL SHARE</span>
-            <span>{price.toFixed(6)} USDC</span>
+            <span>
+              <Ticker value={price.toFixed(6)} /> USDC
+            </span>
           </div>
         </div>
 
-        <div className="tabs" role="tablist">
+        <div className="tabs seg" role="tablist" ref={tabs}>
           <button role="tab" aria-selected={tab === "lend"} className={`pill${tab === "lend" ? " on" : ""}`} onClick={() => setTab("lend")}>
             Lend
           </button>
@@ -153,7 +162,7 @@ export function Fuel({ pool, afterBps }: { pool: PoolView | undefined; afterBps:
                 <span>{s ? money(s.free_usdc) : "…"}</span>
               </div>
             </div>
-            <div className="chips">
+            <div className="chips seg" ref={chips}>
               {[25, 50, 100].map((p) => (
                 <button key={p} className={`chip pm${share === p ? " on" : ""}`} onClick={() => setShare(p)}>
                   {p}%
@@ -164,7 +173,7 @@ export function Fuel({ pool, afterBps }: { pool: PoolView | undefined; afterBps:
         )}
 
         <button className={`go-btn${btn.busy ? " busy" : ""}`} disabled={!btn.run || btn.busy} onClick={btn.run}>
-          {btn.busy ? "Waiting for the ledger…" : btn.text}
+          <Swap text={btn.busy ? "Waiting for the ledger…" : btn.text} busy={btn.busy} />
         </button>
         <p className="note">
           {tab === "lend"

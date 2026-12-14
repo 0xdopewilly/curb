@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { atHourOfWeek, hourOfWeek, isOpen, windowAt, type Calendar } from "../lib/calendar";
 import { clocks, deployment, FUND_LABEL, setClock } from "../config";
 import { clock, duration, etLabel } from "../lib/format";
+import { useIndicator } from "./motion";
 
 const C = 220;
 const R = 186;
@@ -53,6 +54,9 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
   const openArc = open ? geo.arcs.findIndex(([a, b]) => fraction >= a && fraction < b) : -1;
   const offset = weekly ? cal.offset : undefined;
 
+  const clockSeg = useIndicator<HTMLDivElement>(deployment.schedule);
+  const chipSeg = useIndicator<HTMLDivElement>(preview);
+
   return (
     <div className="dial-col">
       <div className="dial-head">
@@ -64,7 +68,7 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
       </div>
       {clocks.length > 1 && (
         <div className="clock-switch">
-          <div className="tabs" role="radiogroup" aria-label="Demo clock">
+          <div className="tabs seg" role="radiogroup" aria-label="Demo clock" ref={clockSeg}>
             {clocks.map((c) => (
               <button
                 key={c}
@@ -100,7 +104,7 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
           })}
         </g>
         {geo.arcs.map(([a, b], i) => (
-          <path key={i} className={`arc${i === openArc ? " now" : ""}`} d={arc(a, b)} />
+          <path key={i} className={`arc${i === openArc ? " now" : ""}`} d={arc(a, b)} pathLength={1} style={{ ["--k" as string]: i }} />
         ))}
         <g className="pm" textAnchor="middle">
           {geo.labels.map(([d, f]) => {
@@ -150,7 +154,7 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
               aria-label="Time of week"
             />
           </label>
-          <div className="chips">
+          <div className="chips seg" ref={chipSeg}>
             <button className={`chip pm${preview === null ? " on" : ""}`} onClick={() => setPreview(null)}>
               Now
             </button>

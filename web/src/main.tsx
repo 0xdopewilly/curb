@@ -28,7 +28,8 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queries}>
       <WalletProvider>
         <ToastProvider>
-          <BrowserRouter>
+          {/* Synchronous route updates, so a page change can run inside a view transition. */}
+          <BrowserRouter useTransitions={false}>
             <App />
           </BrowserRouter>
         </ToastProvider>

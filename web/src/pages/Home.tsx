@@ -5,6 +5,7 @@ import { GoNoGo } from "../components/GoNoGo";
 import { Hero } from "../components/Hero";
 import { LaunchDial } from "../components/LaunchDial";
 import { Mission } from "../components/Mission";
+import { Skel, Ticker } from "../components/motion";
 import { Reveal } from "../components/Reveal";
 import { FUND_LABEL } from "../config";
 import { useCalendar, useNow, usePool } from "../hooks/useChain";
@@ -63,11 +64,11 @@ export function Home() {
             <div className="stats">
               <div className="stat">
                 <span className="k pm">IN ORBIT · AWAITING WINDOW</span>
-                <span className="v pm">{p ? `${compact(p.state.held_shares)} sh` : "…"}</span>
+                <span className="v pm">{p ? <Ticker value={`${compact(p.state.held_shares)} sh`} /> : <Skel w="7ch" />}</span>
               </div>
               <div className="stat">
                 <span className="k pm">POOL FUEL · USDC FREE</span>
-                <span className="v pm">{p ? money(p.state.free_usdc, 0) : "…"}</span>
+                <span className="v pm">{p ? <Ticker value={money(p.state.free_usdc, 0)} /> : <Skel w="7ch" />}</span>
               </div>
             </div>
             {pool.isError && <p className="note err">Could not reach the Stellar RPC. Retrying…</p>}

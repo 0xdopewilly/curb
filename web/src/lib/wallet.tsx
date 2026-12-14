@@ -54,6 +54,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
   const [burner, setBurner] = useState<Keypair | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pick = useRef<((a: string | null) => void) | null>(null);
 
   useEffect(() => {
@@ -103,13 +105,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return new Promise<string | null>((resolve) => {
       pick.current?.(null);
       pick.current = resolve;
+      clearTimeout(closeTimer.current);
+      setClosing(false);
       setChoosing(true);
     });
   }, [viaExtension]);
 
   const choose = useCallback(
     async (how: WalletKind | null) => {
-      setChoosing(false);
+      setClosing(true);
+      closeTimer.current = setTimeout(() => {
+        setChoosing(false);
+        setClosing(false);
+      }, 220);
       const done = pick.current;
       pick.current = null;
       const a = how === "burner" ? viaBurner() : how === "extension" ? await viaExtension() : null;
@@ -147,12 +155,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return (
     <WalletContext.Provider value={value}>
       {children}
-      {choosing && <WalletChooser onChoose={(how) => void choose(how)} />}
+      {choosing && <WalletChooser closing={closing} onChoose={(how) => void choose(how)} />}
     </WalletContext.Provider>
   );
 }
 
-function WalletChooser({ onChoose }: { onChoose: (how: WalletKind | null) => void }) {
+function WalletChooser({ onChoose, closing }: { onChoose: (how: WalletKind | null) => void; closing: boolean }) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     first.current?.focus();
@@ -161,7 +169,7 @@ function WalletChooser({ onChoose }: { onChoose: (how: WalletKind | null) => voi
     return () => window.removeEventListener("keydown", esc);
   }, [onChoose]);
   return (
-    <div className="chooser-scrim" onClick={(e) => e.target === e.currentTarget && onChoose(null)}>
+    <div className={`chooser-scrim${closing ? " out" : ""}`} onClick={(e) => e.target === e.currentTarget && onChoose(null)}>
       <div className="chooser" role="dialog" aria-modal="true" aria-labelledby="chooser-title">
         <div className="chooser-head">
           <span id="chooser-title" className="mi card-title">
@@ -173,11 +181,11 @@ function WalletChooser({ onChoose }: { onChoose: (how: WalletKind | null) => voi
             </svg>
           </button>
         </div>
-        <button ref={first} className="chooser-opt" onClick={() => onChoose("extension")}>
+        <button ref={first} className="chooser-opt" style={{ ["--k" as string]: 0 }} onClick={() => onChoose("extension")}>
           <span className="t">Stellar wallet</span>
           <span className="d">Varial (formerly Freighter), xBull, Lobstr, Albedo, Hana and more. Set it to Testnet.</span>
         </button>
-        <button className="chooser-opt" onClick={() => onChoose("burner")}>
+        <button className="chooser-opt" style={{ ["--k" as string]: 1 }} onClick={() => onChoose("burner")}>
           <span className="t">
             Test wallet in this browser <span className="tag pm">TESTNET</span>
           </span>
