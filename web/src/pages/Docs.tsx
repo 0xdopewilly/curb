@@ -173,7 +173,14 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         </p>
 
         <h2 id="contracts" className="mi">Contracts</h2>
-        <p>Live on Stellar testnet (protocol 30), deployed {deployment.deployedAt.slice(0, 10)}:</p>
+        <p>
+          Curb runs twice on Stellar testnet (protocol 30), with the same contract code. <strong>Fund hours</strong>{" "}
+          keeps a desk on US fund hours (T+1); the <strong>10‑min demo</strong> desk opens 3 minutes in every 10 and
+          settles 5 minutes later, so a whole cycle fits in a coffee break. Switch with the clock control on the home
+          page or the <code>?clock=rapid</code> link. This page shows the{" "}
+          {deployment.schedule === "weekly" ? "Fund hours" : "10‑min demo"} deployment, made{" "}
+          {deployment.deployedAt.slice(0, 10)}:
+        </p>
         <table>
           <tbody>
             <tr>
@@ -227,6 +234,11 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         </p>
 
         <h2 id="run" className="mi">Run it yourself</h2>
+        <p>
+          The quickest way in is the app itself: press <strong>Connect wallet</strong>, pick{" "}
+          <strong>Test wallet in this browser</strong>, and the <a href="/?clock=rapid#window">flight plan</a> walks you
+          from an empty account to an exit in about a minute. To run everything locally:
+        </p>
         <pre>
           <code>{`git clone ${links.repo}
 cd curb

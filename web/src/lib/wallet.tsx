@@ -1,6 +1,3 @@
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
-import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
-import { Networks } from "@creit.tech/stellar-wallets-kit/types";
 import { Keypair, Networks as Passphrases, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { network } from "../config";
@@ -37,34 +34,9 @@ function burnerSigner(kp: Keypair): Signer {
   };
 }
 
-let started = false;
-function startKit() {
-  if (started) return;
-  started = true;
-  StellarWalletsKit.init({
-    modules: defaultModules(),
-    network: Networks.TESTNET,
-    theme: {
-      background: "#0b0b0e",
-      "background-secondary": "#15151b",
-      "foreground-strong": "#ecebf2",
-      foreground: "#c4c2d0",
-      "foreground-secondary": "#8f8ca3",
-      primary: "#fdda24",
-      "primary-foreground": "#0b0b0b",
-      transparent: "rgba(0,0,0,0)",
-      lighter: "#1d1d25",
-      light: "#24242e",
-      "light-gray": "#3a3a46",
-      gray: "#8f8ca3",
-      danger: "#ff5a1f",
-      border: "rgba(255,255,255,0.12)",
-      shadow: "0 30px 80px rgba(0,0,0,0.6)",
-      "border-radius": "20px",
-      "font-family": "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif",
-    },
-  });
-}
+/** The wallet kit (and its many wallet modules) loads only when someone connects one. */
+let kitPromise: Promise<typeof import("./kit").StellarWalletsKit> | null = null;
+const kit = () => (kitPromise ??= import("./kit").then((m) => m.startKit()));
 
 export type WalletKind = "extension" | "burner";
 
@@ -85,7 +57,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const pick = useRef<((a: string | null) => void) | null>(null);
 
   useEffect(() => {
-    startKit();
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return;
     try {
@@ -95,7 +66,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         if (!kp || kp.publicKey() !== a) throw new Error("test wallet gone");
         setBurner(kp);
       } else {
-        StellarWalletsKit.setWallet(walletId);
+        void kit().then((k) => k.setWallet(walletId));
       }
       setAddress(a);
     } catch {
@@ -104,10 +75,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const viaExtension = useCallback(async () => {
-    startKit();
+    const k = await kit();
     try {
-      const { address: a } = await StellarWalletsKit.authModal();
-      const walletId = StellarWalletsKit.selectedModule.productId;
+      const { address: a } = await k.authModal();
+      const walletId = k.selectedModule.productId;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ walletId, address: a }));
       setBurner(null);
       setAddress(a);
@@ -152,7 +123,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setAddress(null);
     setBurner(null);
     try {
-      await StellarWalletsKit.disconnect();
+      if (kitPromise) await (await kitPromise).disconnect();
     } catch {
       /* nothing to tear down */
     }
@@ -163,8 +134,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (burner) return burnerSigner(burner);
     return {
       address,
-      signTransaction: (xdr, opts) =>
-        StellarWalletsKit.signTransaction(xdr, {
+      signTransaction: async (xdr, opts) =>
+        (await kit()).signTransaction(xdr, {
           networkPassphrase: opts?.networkPassphrase ?? network.passphrase,
           address,
         }),

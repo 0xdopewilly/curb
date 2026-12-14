@@ -9,13 +9,24 @@
     <meta property="og:title" content="Curb · exit tokenized funds at NAV, any hour" />
     <meta property="og:description" content="Fund shares redeem 35 hours a week. Curb pays NAV in USDC during the other 133. Live on Stellar testnet." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="/img/orbit-2200.webp" media="(min-width: 761px)" />
+    <link rel="preload" as="image" imagesrcset="/img/orbit-1100.webp 1100w, /img/orbit-2200.webp 2200w" imagesizes="(max-width: 760px) 128vw, 980px" fetchpriority="high" />
     <script>
       try { var t = localStorage.getItem("curb.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="stars"><div class="shell"><nav class="nav" aria-label="Main"><a class="brand mi" aria-label="Curb home" href="/"><span class="brand-dot" aria-hidden="true"></span>Curb</a><div class="pills"><a class="pill on" href="/#window">Exit</a><a class="pill" href="/#fuel">Lend</a><a class="pill" href="/#mission">Queue</a><a class="pill" href="/docs">Docs</a></div><div class="nav-right"><a class="live-chip pm" href="https://stellar.expert/explorer/testnet" target="_blank" rel="noreferrer"><span class="live-dot" aria-hidden="true"></span>TESTNET<span class="ledger"> · LEDGER …</span></a><button class="icon-btn" aria-label="Switch theme"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></g></svg></button><button class="wallet-btn">Connect wallet</button></div></nav><main id="boot"><section class="hero"><img class="hero-art" sizes="(max-width: 760px) 128vw, 980px" width="2200" height="1800" alt="A dark planet with a gold orbit; one gold token leaves the orbit on a tangent" srcset="/img/orbit-1100.webp 1100w, /img/orbit-2200.webp 2200w" src="/img/orbit-2200.webp"><span class="hero-coin" aria-hidden="true"></span><div class="hero-copy"><span class="eyebrow pm">&nbsp;</span><h1 class="mi">Exit velocity for tokenized funds</h1><p class="lede" id="boot-lede">A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then waits for the window so you don’t have to.</p><div class="cta-row"><a href="#window" class="btn-accent">Exit at NAV<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M6 3h7v7" stroke="currentColor" stroke-width="1.8" fill="none"></path></svg></a><a href="#fuel" class="btn-link">Lend USDC to the pool</a><a class="btn-link" href="/docs">How it works</a></div></div></section></main></div></div></div>
+    <script>
+      // First paint before the app loads: the same nav and hero the app renders, replaced in place.
+      (function () {
+        var main = document.getElementById("boot");
+        if (location.pathname !== "/") { main.remove(); return; }
+        var rapid = /[?&]clock=rapid/.test(location.search);
+        try { rapid = rapid || (!/[?&]clock=/.test(location.search) && localStorage.getItem("curb.clock") === "rapid"); } catch (e) {}
+        if (rapid) document.getElementById("boot-lede").textContent =
+          "On this demo clock the issuer\u2019s desk opens for 3 minutes in every 10. Curb pays you NAV in USDC at any moment, then waits for the window so you don\u2019t have to.";
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
