@@ -9,6 +9,23 @@ import { useWallet } from "../lib/wallet";
 
 export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit" | "withdraw" | "crank";
 
+/**
+ * Builds and simulates a contract call, retrying when the RPC stumbles: a
+ * dropped connection, a node that has not seen the account yet, or a cut-off
+ * response. Nothing is signed or sent here, so a retry cannot double a write.
+ */
+async function prepare<T>(build: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await build();
+    } catch (e) {
+      const transient = isNetworkError(e) || e instanceof TypeError || /account not found/i.test(String(e));
+      if (!transient || attempt === 2) throw e;
+      await new Promise((r) => setTimeout(r, 1_200 * (attempt + 1)));
+    }
+  }
+}
+
 /** XLM a new lender swaps for test USDC on the Stellar DEX. */
 export const USDC_SWAP_XLM = 500;
 
@@ -86,7 +103,7 @@ export function useActions() {
   const claimShares = () =>
     run(
       "faucet",
-      async (s) => send(await clients(s).desk.faucet({ holder: s.address })),
+      async (s) => send(await prepare(() => clients(s).desk.faucet({ holder: s.address }))),
       () => "The transfer agent approved you and sent 1,000 demo fund shares.",
       "desk",
     );
@@ -121,28 +138,28 @@ export function useActions() {
   const exit = (shares: bigint, minOut: bigint) =>
     run(
       "exit",
-      async (s) => send(await clients(s).pool.exit({ holder: s.address, shares, min_out: minOut })),
+      async (s) => send(await prepare(() => clients(s).pool.exit({ holder: s.address, shares, min_out: minOut }))),
       () => "Escaped. USDC is in your wallet.",
     );
 
   const deposit = (assets: bigint, minShares: bigint) =>
     run(
       "deposit",
-      async (s) => send(await clients(s).pool.deposit({ lender: s.address, assets, min_shares: minShares })),
+      async (s) => send(await prepare(() => clients(s).pool.deposit({ lender: s.address, assets, min_shares: minShares }))),
       () => "You are fuelling the pool.",
     );
 
   const withdraw = (shares: bigint, minAssets: bigint) =>
     run(
       "withdraw",
-      async (s) => send(await clients(s).pool.withdraw({ lender: s.address, shares, min_assets: minAssets })),
+      async (s) => send(await prepare(() => clients(s).pool.withdraw({ lender: s.address, shares, min_assets: minAssets }))),
       () => "Withdrawn to your wallet.",
     );
 
   const crank = () =>
     run(
       "crank",
-      async (s) => send(await clients(s).pool.crank()),
+      async (s) => send(await prepare(() => clients(s).pool.crank())),
       (r) =>
         r.settled > 0
           ? `Splashdown: collected ${r.settled} ticket${r.settled > 1 ? "s" : ""} from the issuer desk.`
