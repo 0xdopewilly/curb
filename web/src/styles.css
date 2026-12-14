@@ -224,9 +224,11 @@ button {
   gap: 20px;
   padding: 26px 0;
   flex-wrap: wrap;
+  line-height: 20px;
 }
 
 .brand {
+  min-height: 42px;
   font-size: 18px;
   letter-spacing: 0.32em;
   text-decoration: none;
@@ -916,6 +918,9 @@ button {
   stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 60 940;
+  stroke-dashoffset: 1000;
+}
+.trajectory.in .comet {
   animation: comet 7s linear infinite;
 }
 
@@ -1402,7 +1407,7 @@ button {
   from { transform: translateY(112%); }
 }
 @keyframes intro-art {
-  from { translate: 0 70px; scale: 0.93; }
+  from { translate: 0 -28px; }
 }
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(14px); }
@@ -1809,6 +1814,8 @@ html.vt-theme *::after {
 }
 .trajectory .ping {
   opacity: 0;
+}
+.trajectory.in .ping {
   animation: ping 7s linear var(--t, 0s) infinite;
 }
 

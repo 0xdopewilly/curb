@@ -1,5 +1,5 @@
 // Curb's motion kit: springs, rolls and flips on transform and opacity, so nothing lays out twice.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -8,7 +8,7 @@ export const reducedMotion = () =>
 
 const DIGITS = [..."0123456789"];
 
-function Digit({ d, p }: { d: number; p: number }) {
+const Digit = memo(function Digit({ d, p }: { d: number; p: number }) {
   // Mounts on 0 and rolls to its digit, so a new column counts up instead of popping in.
   // Reading layout first gives the transition a starting point without waiting a frame.
   const ref = useRef<HTMLSpanElement>(null);
@@ -26,13 +26,13 @@ function Digit({ d, p }: { d: number; p: number }) {
       </span>
     </span>
   );
-}
+});
 
 /**
  * A number that rolls like an odometer. Columns are matched from the right,
  * so 99.99 -> 104.09 turns the wheels a counter would. "…" shows a loading bar.
  */
-export function Ticker({ value, className = "", style }: { value: string; className?: string; style?: CSSProperties }) {
+export const Ticker = memo(function Ticker({ value, className = "", style }: { value: string; className?: string; style?: CSSProperties }) {
   if (value === "…") return <Skel />;
   const chars = [...value];
   return (
@@ -56,10 +56,10 @@ export function Ticker({ value, className = "", style }: { value: string; classN
       </span>
     </span>
   );
-}
+});
 
 /** Split-flap: when the text changes, the new text flips down into place. */
-export function Flap({ text, className = "" }: { text: string; className?: string }) {
+export const Flap = memo(function Flap({ text, className = "" }: { text: string; className?: string }) {
   return (
     <span className={`flap-box ${className}`}>
       <span key={text} className="flap">
@@ -67,7 +67,7 @@ export function Flap({ text, className = "" }: { text: string; className?: strin
       </span>
     </span>
   );
-}
+});
 
 /** A button label that slides up into place when it changes. */
 export function Swap({ text, busy }: { text: string; busy?: boolean }) {

@@ -23,7 +23,7 @@ const queries = new QueryClient({
   defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: true, staleTime: 3_000 } },
 });
 
-createRoot(document.getElementById("root")!).render(
+const mount = () => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
       <WalletProvider>
@@ -37,3 +37,13 @@ createRoot(document.getElementById("root")!).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// The first paint (index.html) already shows the page. Let it put the planet on
+// screen before the app takes over: the app's copy is identical, so the
+// largest paint happens once, early, instead of after the app's first render.
+const art = document.querySelector<HTMLImageElement>("#boot .hero-art");
+if (art && !art.complete)
+  void Promise.race([art.decode().catch(() => undefined), new Promise((r) => setTimeout(r, 1_200))]).then(() =>
+    requestAnimationFrame(() => setTimeout(mount)),
+  );
+else mount();
