@@ -1,0 +1,40 @@
+name: keeper
+
+# Keeps the live testnet demo running: publishes the day's NAV when it is due
+# and cranks the queue when there is work (scripts/keeper.sh). The key is
+# curb-keeper's, a testnet account that can only publish the demo NAV; the
+# crank itself is permissionless.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: stellar-cli
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$HOME/.local/bin" stellar
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: keeper identity
+        env:
+          SECRET: ${{ secrets.CURB_KEEPER_SECRET }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.config/stellar/identity"
+          printf 'secret_key = "%s"\n' "$SECRET" > "$HOME/.config/stellar/identity/curb-keeper.toml"
+          stellar keys address curb-keeper
+      - name: keep
+        run: scripts/keeper.sh

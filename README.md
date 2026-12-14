@@ -175,7 +175,7 @@ Done:
 - Contracts on testnet with real USDC and two live deployments.
 - Full exit, hand‑off and settlement cycles on‑chain.
 - Web app with wallet connect.
-- Keeper script.
+- Keeper script, run every 10 minutes by a GitHub Actions workflow ([`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)).
 
 Next:
 - Port to Stellar mainnet with tiny balances, behind the same declared mock fund.
@@ -183,7 +183,7 @@ Next:
 
 Known limits, stated plainly:
 - The admin is one key. A production pool would put it behind a multisig and a timelock.
-- The keeper runs from one machine. If it stops for more than 26 hours, the guard halts exits until the next NAV print, which is the guard doing its job.
+- The keeper is a scheduled GitHub Actions job, plus a backup cron. If both stop for more than 26 hours, the guard halts exits until the next NAV print, which is the guard doing its job.
 - A real fund would publish NAV from its administrator. Here our script stands in for it.
 
 ## License
