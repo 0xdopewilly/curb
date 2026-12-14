@@ -5,15 +5,20 @@
 #   - two lenders deposit into the pool,
 #   - a holder gets demo fund shares from the desk faucet and exits some at NAV.
 #
-# Environment: DEPLOYMENT (default testnet), NETWORK (default testnet),
-# ADMIN, LENDER_A, LENDER_B, HOLDER (stellar-cli identities, funded with XLM).
+# Environment: DEPLOYMENT (default testnet), NETWORK (default testnet), and
+# who does what (stellar-cli identities funded with test XLM, then amounts):
+#   BUY       "identity:xlm ..."   who swaps test XLM for USDC on the DEX
+#   RESERVE   "identity:usdc"      who funds the desk's cash reserve
+#   DEPOSITS  "identity:usdc ..."  lenders and what they deposit
+#   HOLDER, EXIT_SHARES            who takes demo shares and exits, and how many
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-curb-admin}"
-LENDER_A="${LENDER_A:-curb-lender-a}"
-LENDER_B="${LENDER_B:-curb-lender-b}"
+BUY="${BUY:-curb-admin:7000 curb-lender-a:9000 curb-lender-b:9000}"
+RESERVE="${RESERVE:-curb-admin:15000}"
+DEPOSITS="${DEPOSITS:-curb-lender-a:20000 curb-lender-b:15000}"
 HOLDER="${HOLDER:-curb-holder}"
+EXIT_SHARES="${EXIT_SHARES:-400}"
 DEP="$ROOT/deployments/${DEPLOYMENT:-testnet}.json"
 j() { python3 -c "import json; d=json.load(open('$DEP')); print($1)"; }
 USDC_ASSET="USDC:$(j "d['usdc']['issuer']")"
@@ -52,25 +57,28 @@ buy_usdc() { # identity xlm
 invoke() { local who="$1" id="$2"; shift 2; stellar contract invoke --id "$id" --source "$who" "${net[@]}" -- "$@" 2>/dev/null; }
 
 step "Testnet USDC from the DEX"
-for who in "$ADMIN" "$LENDER_A" "$LENDER_B" "$HOLDER"; do trust "$who" "$USDC_ASSET"; done
-buy_usdc "$ADMIN" 7000
-buy_usdc "$LENDER_A" 9000
-buy_usdc "$LENDER_B" 9000
+for pair in $BUY $RESERVE $DEPOSITS; do trust "${pair%%:*}" "$USDC_ASSET"; done
+trust "$HOLDER" "$USDC_ASSET"
+for pair in $BUY; do buy_usdc "${pair%%:*}" "${pair#*:}"; done
 
 step "Issuer desk cash reserve"
-invoke "$ADMIN" "$USDC" transfer --from "$(stellar keys address "$ADMIN")" --to "$DESK" --amount "$((15000 * U))" >/dev/null
-echo "  reserve: $(invoke "$ADMIN" "$DESK" reserve)"
+who="${RESERVE%%:*}"
+invoke "$who" "$USDC" transfer --from "$(stellar keys address "$who")" --to "$DESK" --amount "$((${RESERVE#*:} * U))" >/dev/null
+echo "  reserve: $(invoke "$who" "$DESK" reserve)"
 
 step "Lenders deposit"
-invoke "$LENDER_A" "$POOL" deposit --lender "$(stellar keys address "$LENDER_A")" --assets "$((20000 * U))" --min_shares 0 >/dev/null
-invoke "$LENDER_B" "$POOL" deposit --lender "$(stellar keys address "$LENDER_B")" --assets "$((15000 * U))" --min_shares 0 >/dev/null
-echo "  pool: $(invoke "$ADMIN" "$POOL" state)"
+for pair in $DEPOSITS; do
+  who="${pair%%:*}"
+  invoke "$who" "$POOL" deposit --lender "$(stellar keys address "$who")" --assets "$((${pair#*:} * U))" --min_shares 0 >/dev/null
+  echo "  $who deposited ${pair#*:} USDC"
+done
+echo "  pool: $(invoke "$HOLDER" "$POOL" state)"
 
 step "A holder exits at NAV"
 trust "$HOLDER" "$FUND_ASSET"
 invoke "$HOLDER" "$DESK" faucet --holder "$(stellar keys address "$HOLDER")" >/dev/null
-SHARES=$((400 * U))
+SHARES=$((EXIT_SHARES * U))
 OUT="$(invoke "$HOLDER" "$POOL" quote --shares "$SHARES" | python3 -c 'import json,sys; print(json.load(sys.stdin)["out"])')"
 invoke "$HOLDER" "$POOL" exit --holder "$(stellar keys address "$HOLDER")" --shares "$SHARES" --min_out "$OUT" >/dev/null
-python3 -c "print(f'  exited 400 shares for {int($OUT)/1e7:,.4f} USDC')"
-echo "  pool: $(invoke "$ADMIN" "$POOL" state)"
+python3 -c "print(f'  exited $EXIT_SHARES shares for {int($OUT)/1e7:,.4f} USDC')"
+echo "  pool: $(invoke "$HOLDER" "$POOL" state)"

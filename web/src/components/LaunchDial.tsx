@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { atHourOfWeek, hourOfWeek, isOpen, windowAt, type Calendar } from "../lib/calendar";
+import { clocks, deployment, FUND_LABEL, setClock } from "../config";
 import { clock, duration, etLabel } from "../lib/format";
 
 const C = 220;
@@ -22,9 +23,14 @@ function arc(f0: number, f1: number): string {
 function geometry(cal: Calendar) {
   if (cal.kind === "weekly") {
     const arcs = [0, 1, 2, 3, 4].map((d) => [(d * 24 + cal.open / 3_600) / 168, (d * 24 + cal.close / 3_600) / 168] as const);
-    return { arcs, ticks: 7, labels: DAYS };
+    return { arcs, ticks: 7, labels: DAYS.map((d, i) => [d, (i + 0.5) / 7] as const) };
   }
-  return { arcs: [[0, cal.open / cal.period] as const], ticks: 10, labels: [] as string[] };
+  const minutes = cal.period / 60;
+  return {
+    arcs: [[0, cal.open / cal.period] as const],
+    ticks: minutes,
+    labels: Array.from({ length: minutes }, (_, i) => [`${i}′`, i / minutes] as const),
+  };
 }
 
 const PRESETS: [string, number][] = [
@@ -53,9 +59,31 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
         <span className="mi card-title">Launch window</span>
         <span className="pm muted" style={{ fontSize: 12 }}>
           {preview === null ? "LIVE · " : "PREVIEW · "}
-          {weekly ? "TBILL‑D · one week" : `demo desk · ${cal.period / 60} min cycle`}
+          {weekly ? `${FUND_LABEL} · one week` : `${FUND_LABEL} · ${cal.period / 60}‑min cycle`}
         </span>
       </div>
+      {clocks.length > 1 && (
+        <div className="clock-switch">
+          <div className="tabs" role="radiogroup" aria-label="Demo clock">
+            {clocks.map((c) => (
+              <button
+                key={c}
+                role="radio"
+                aria-checked={deployment.schedule === c}
+                className={`pill${deployment.schedule === c ? " on" : ""}`}
+                onClick={() => deployment.schedule !== c && setClock(c)}
+              >
+                {c === "weekly" ? "Fund hours" : "10‑min demo"}
+              </button>
+            ))}
+          </div>
+          <span className="note">
+            {weekly
+              ? "Real US fund hours: a full cycle takes a business day."
+              : "Same contracts on a fast clock: exit, hand off and settle in ten minutes."}
+          </span>
+        </div>
+      )}
       <svg
         className="dial"
         viewBox="-10 -10 460 460"
@@ -75,8 +103,8 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
           <path key={i} className={`arc${i === openArc ? " now" : ""}`} d={arc(a, b)} />
         ))}
         <g className="pm" textAnchor="middle">
-          {geo.labels.map((d, i) => {
-            const [x, y] = point((i + 0.5) / 7, 210);
+          {geo.labels.map(([d, f]) => {
+            const [x, y] = point(f, 210);
             return (
               <text key={d} className="day" x={x} y={y + 4}>
                 {d}

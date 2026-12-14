@@ -13,6 +13,9 @@ export function Hero() {
   const open = isOpen(cal, now);
   const w = windowAt(cal, now);
   const [launch, setLaunch] = useState(0);
+  const weekly = cal.kind === "weekly";
+  const offset = weekly ? cal.offset : undefined;
+  const clockTag = weekly ? "" : "10‑MIN DEMO CLOCK · ";
 
   useEffect(() => {
     const go = () => setLaunch((n) => n + 1);
@@ -34,12 +37,16 @@ export function Hero() {
       <span key={launch} className={`hero-coin${launch ? " go" : ""}`} aria-hidden="true" />
       <div className="hero-copy">
         <span className="eyebrow pm">
-          {open ? `ISSUER WINDOW OPEN · CLOSES ${etLabel(w.closesAt, cal.kind === "weekly" ? cal.offset : undefined)}` : "T+0 · OUTSIDE THE REDEMPTION WINDOW"}
+          {clockTag}
+          {open
+            ? `ISSUER WINDOW OPEN · CLOSES ${etLabel(w.closesAt, offset)}`
+            : `ISSUER CLOSED UNTIL ${etLabel(w.opensAt, offset)} · CURB OPEN`}
         </span>
         <h1 className="mi">Exit velocity for tokenized funds</h1>
         <p className="lede">
-          A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then
-          waits for the window so you don’t have to.
+          {weekly
+            ? "A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then waits for the window so you don’t have to."
+            : `On this demo clock the issuer’s desk opens for ${cal.open / 60} minutes in every ${cal.period / 60}. Curb pays you NAV in USDC at any moment, then waits for the window so you don’t have to.`}
         </p>
         <div className="cta-row">
           <a href="#window" className="btn-accent">

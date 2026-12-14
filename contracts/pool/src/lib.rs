@@ -35,10 +35,17 @@ pub use pricing::FeeCurve;
 use curb_interfaces::{math, Asset, DeskClient, PriceData, PriceFeedClient, Ticket};
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error,
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
+    panic_with_error,
     token::TokenClient,
     vec, Address, BytesN, ContractExecutable, Env, IntoVal, MuxedAddress, String, Symbol, Vec,
 };
+
+contractmeta!(
+    key = "Description",
+    val = "Curb exit pool: sell tokenized fund shares at NAV for USDC at any hour; shares are queued for the issuer's next redemption window."
+);
+contractmeta!(key = "Source", val = "https://github.com/0xdopewilly/curb");
 use stellar_tokens::fungible::{
     burnable::{emit_burn, FungibleBurnable},
     total_supply::{decrease_total_supply, FungibleTotalSupply, TotalSupply},

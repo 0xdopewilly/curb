@@ -558,6 +558,18 @@ button {
   gap: 12px;
 }
 
+.clock-switch {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.clock-switch .note {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
 .dial {
   width: 100%;
   max-width: 440px;

@@ -10,6 +10,8 @@ export interface Deployment {
   feed: string;
   desk: string;
   pool: string;
+  /** How the fund token is shown, e.g. TBILL‑D. */
+  label?: string;
   deployedAt: string;
   /** A ledger just before the deployment: where event history starts. */
   startLedger: number;
@@ -20,11 +22,44 @@ const deployments = import.meta.glob<Deployment>("../../deployments/*.json", {
   import: "default",
 });
 
-const name = import.meta.env.VITE_DEPLOYMENT ?? "testnet";
-const found = deployments[`../../deployments/${name}.json`];
-if (!found) throw new Error(`No deployments/${name}.json`);
+/** Which demo clock the desk runs on: real fund hours, or a 10-minute cycle. */
+export type Clock = Deployment["schedule"];
 
-export const deployment: Deployment = found;
+const testnet = Object.values(deployments).filter((d) => d.network === "testnet");
+export const clocks: Clock[] = (["weekly", "rapid"] as const).filter((c) => testnet.some((d) => d.schedule === c));
+
+function choose(): Deployment {
+  const pinned = import.meta.env.VITE_DEPLOYMENT;
+  if (pinned) {
+    const d = deployments[`../../deployments/${pinned}.json`];
+    if (!d) throw new Error(`No deployments/${pinned}.json`);
+    return d;
+  }
+  let want: string | null = null;
+  try {
+    want = new URLSearchParams(location.search).get("clock") ?? localStorage.getItem("curb.clock");
+  } catch {
+    /* storage blocked: use the default */
+  }
+  const d = testnet.find((x) => x.schedule === want) ?? testnet.find((x) => x.schedule === "weekly") ?? testnet[0];
+  if (!d) throw new Error("No testnet deployment in deployments/");
+  return d;
+}
+
+export const deployment: Deployment = choose();
+
+/** Switch clocks: remembered, put in the URL so the link shares it, then reload. */
+export function setClock(clock: Clock) {
+  try {
+    localStorage.setItem("curb.clock", clock);
+  } catch {
+    /* ignore */
+  }
+  const url = new URL(location.href);
+  if (clock === "weekly") url.searchParams.delete("clock");
+  else url.searchParams.set("clock", clock);
+  location.assign(url);
+}
 
 export const network = {
   passphrase: Networks.TESTNET,
@@ -40,5 +75,5 @@ export const links = {
 };
 
 /** Shown on the fund token everywhere: it is a demo, not a security. */
-export const FUND_LABEL = "TBILL‑D";
+export const FUND_LABEL = deployment.label ?? deployment.fund.code;
 export const DECIMALS = 7;

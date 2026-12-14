@@ -6,11 +6,11 @@
 # Real funds publish one NAV a day; so does this.
 #
 # Environment: FEED (contract id; read from deployments/<DEPLOYMENT>.json if unset),
-# ADMIN (publisher identity, default curb-admin), NETWORK (default testnet).
+# PUBLISHER (identity the feed accepts prints from, default curb-admin), NETWORK (default testnet).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-curb-admin}"
+PUBLISHER="${PUBLISHER:-curb-admin}"
 FEED="${FEED:-$(python3 -c "import json; print(json.load(open('$ROOT/deployments/${DEPLOYMENT:-testnet}.json'))['feed'])")}"
 
 read -r PRICE AT <<<"$(python3 - <<'PY'
@@ -22,6 +22,6 @@ nav = nav0 * (1 + apy) ** years
 print(round(nav * 10**14), now)
 PY
 )"
-stellar contract invoke --id "$FEED" --source "$ADMIN" --network "$NETWORK" -- \
+stellar contract invoke --id "$FEED" --source "$PUBLISHER" --network "$NETWORK" -- \
   publish --price "$PRICE" --timestamp "$AT" >/dev/null
 python3 -c "print(f'  NAV {$PRICE/1e14:.6f} published at $AT')"

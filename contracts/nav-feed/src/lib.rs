@@ -16,9 +16,15 @@
 
 use curb_interfaces::{Asset, PriceData, PriceFeed};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, vec,
-    Address, BytesN, ContractExecutable, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
+    panic_with_error, vec, Address, BytesN, ContractExecutable, Env, Vec,
 };
+
+contractmeta!(
+    key = "Description",
+    val = "Curb NAV feed (SEP-40). One print a day from the fund administrator; refuses stale, future or out-of-band prints."
+);
+contractmeta!(key = "Source", val = "https://github.com/0xdopewilly/curb");
 
 #[cfg(test)]
 mod test;

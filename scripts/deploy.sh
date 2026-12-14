@@ -19,6 +19,8 @@
 #   ADMIN    identity that deploys and administers (default: curb-admin)
 #   ISSUER   identity that issues the fund token   (default: curb-issuer)
 #   CODE     fund token asset code                 (default: TBILLD)
+#   LABEL    how the app shows the token           (default: TBILL‑D)
+#   PUBLISHER  identity allowed to publish NAV     (default: ADMIN)
 #   DEPLOYMENT  deployments/<DEPLOYMENT>.json       (default: testnet or testnet-rapid)
 set -euo pipefail
 
@@ -27,6 +29,8 @@ NETWORK="${NETWORK:-testnet}"
 ADMIN="${ADMIN:-curb-admin}"
 ISSUER="${ISSUER:-curb-issuer}"
 CODE="${CODE:-TBILLD}"
+LABEL="${LABEL:-TBILL‑D}"
+PUBLISHER="${PUBLISHER:-$ADMIN}"
 USDC_ISSUER="GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
 
 case "$SCHEDULE_KIND" in
@@ -48,6 +52,7 @@ step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ADMIN_ADDR="$(stellar keys address "$ADMIN")"
 START_LEDGER="$(curl -s https://horizon-testnet.stellar.org/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["history_latest_ledger"])')"
 ISSUER_ADDR="$(stellar keys address "$ISSUER")"
+PUBLISHER_ADDR="$(stellar keys address "$PUBLISHER")"
 
 step "Building contracts"
 (cd "$ROOT" && stellar contract build --quiet 2>/dev/null || stellar contract build)
@@ -71,11 +76,11 @@ echo "  usdc $USDC"
 
 step "NAV feed (SEP-40, 14 decimals, daily)"
 FEED="$(stellar contract deploy --wasm "$WASM/curb_nav_feed.wasm" --source "$ADMIN" "${net[@]}" -- \
-  --admin "$ADMIN_ADDR" --publisher "$ADMIN_ADDR" \
+  --admin "$ADMIN_ADDR" --publisher "$PUBLISHER_ADDR" \
   --base "{\"Stellar\":\"$USDC\"}" --asset "{\"Stellar\":\"$FUND\"}" \
   --decimals 14 --resolution 86400 --max_step_bps 1000)"
 echo "  feed $FEED"
-FEED="$FEED" ADMIN="$ADMIN" NETWORK="$NETWORK" "$ROOT/scripts/publish-nav.sh"
+FEED="$FEED" PUBLISHER="$PUBLISHER" NETWORK="$NETWORK" "$ROOT/scripts/publish-nav.sh"
 
 step "Issuer desk (mock) on a $SCHEDULE_KIND schedule"
 DESK="$(stellar contract deploy --wasm "$WASM/curb_issuer_desk.wasm" --source "$ADMIN" "${net[@]}" -- \
@@ -102,6 +107,8 @@ cat > "$OUT" <<JSON
   "admin": "$ADMIN_ADDR",
   "usdc": { "code": "USDC", "issuer": "$USDC_ISSUER", "contract": "$USDC" },
   "fund": { "code": "$CODE", "issuer": "$ISSUER_ADDR", "contract": "$FUND" },
+  "label": "$LABEL",
+  "publisher": "$PUBLISHER_ADDR",
   "feed": "$FEED",
   "desk": "$DESK",
   "pool": "$POOL",

@@ -27,10 +27,17 @@ pub use schedule::{RapidWindow, Schedule, WeeklyWindow};
 
 use curb_interfaces::{math, Asset, Desk, PriceFeedClient, Ticket, Window};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error,
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
+    panic_with_error,
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, ContractExecutable, Env,
 };
+
+contractmeta!(
+    key = "Description",
+    val = "DEMO ONLY: mock transfer-agent redemption desk for a demo fund token. No real fund stands behind it; its faucet approves any wallet."
+);
+contractmeta!(key = "Source", val = "https://github.com/0xdopewilly/curb");
 
 const DAY_IN_LEDGERS: u32 = 17_280;
 const TTL_EXTEND_TO: u32 = 60 * DAY_IN_LEDGERS;
