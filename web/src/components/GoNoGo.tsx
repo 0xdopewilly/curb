@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { deployment } from "../config";
+import { useDeployment } from "../config";
 import { Verdict } from "../contracts/pool";
 import type { PoolView } from "../hooks/useChain";
 import { duration, navText, pct, short } from "../lib/format";
-import { FUND, horizon, USDC } from "../lib/stellar";
+import { fundAsset, horizon, usdcAsset } from "../lib/stellar";
 import { Flap, useIndicator } from "./motion";
 
 type Drill = "live" | "spike" | "stale" | "jump";
@@ -18,11 +18,12 @@ const DRILLS: [Drill, string][] = [
 
 /** The fund token's DEX book: shown, and ignored. */
 function useDexBook() {
+  const d = useDeployment();
   return useQuery({
-    queryKey: ["book"],
+    queryKey: ["book", d.fund.code],
     refetchInterval: 30_000,
     queryFn: async () => {
-      const book = await horizon.orderbook(FUND, USDC).call();
+      const book = await horizon.orderbook(fundAsset(d), usdcAsset(d)).call();
       return { bid: book.bids[0]?.price, ask: book.asks[0]?.price };
     },
   });
@@ -31,6 +32,7 @@ function useDexBook() {
 export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number }) {
   const [drill, setDrill] = useState<Drill>("live");
   const book = useDexBook();
+  const deployment = useDeployment();
   const p = pool?.preflight;
   const s = pool?.state;
 
@@ -51,7 +53,7 @@ export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number 
       ? `${(nav * 1.38).toFixed(4)} (+38%) on a thin book`
       : book.data?.bid || book.data?.ask
         ? `bid ${book.data.bid ?? "none"} · ask ${book.data.ask ?? "none"}`
-        : "no resting orders for TBILLD/USDC";
+        : `no resting orders for ${deployment.fund.code}/USDC`;
 
   const go = drill === "live" ? p?.verdict === Verdict.Go : ageOk && moveOk;
   const G = { status: "GO", color: "var(--accent-ink)" };
@@ -87,15 +89,17 @@ export function GoNoGo({ pool, now }: { pool: PoolView | undefined; now: number 
         : "Hold · exits paused until the NAV checks out";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div className="sec-title">
-        <span className="label pm">NAV GUARD</span>
-        <h2 className="h2 mi">Go / no‑go</h2>
-        <p className="body">
-          Every exit runs this poll first, inside the contract. In February one thin trade moved a Stellar lending
-          oracle and about $10M walked out. Curb never reads the DEX price. Try it:
-        </p>
+    <div className="card guard-card">
+      <div className="card-head">
+        <span className="mi card-title">NAV guard · go / no‑go</span>
+        <span className="pm muted" style={{ fontSize: 12 }}>
+          inside every exit
+        </span>
       </div>
+      <p className="note">
+        Every exit runs this poll first, inside the contract. In February one thin trade moved a Stellar lending oracle
+        and about $10M walked out. Curb never reads the DEX price. Drill it:
+      </p>
       <div className="chips seg" role="group" aria-label="Guard drills" ref={drills}>
         {DRILLS.map(([id, label]) => (
           <button key={id} className={`chip pm${drill === id ? " on" : ""}`} onClick={() => setDrill(id)}>

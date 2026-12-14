@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { atHourOfWeek, hourOfWeek, isOpen, windowAt, type Calendar } from "../lib/calendar";
-import { clocks, deployment, FUND_LABEL, setClock } from "../config";
+import { fundLabel } from "../config";
 import { clock, duration, etLabel } from "../lib/format";
 import { useIndicator } from "./motion";
 
@@ -13,7 +13,7 @@ const point = (f: number, r: number) => {
   return [C + r * Math.sin(a), C - r * Math.cos(a)] as const;
 };
 
-function arc(f0: number, f1: number): string {
+export function arc(f0: number, f1: number): string {
   const [x0, y0] = point(f0, R);
   const [x1, y1] = point(f1, R);
   const large = f1 - f0 > 0.5 ? 1 : 0;
@@ -21,7 +21,7 @@ function arc(f0: number, f1: number): string {
 }
 
 /** Where on the dial (0 to 1) a moment falls, and the windows to draw. */
-function geometry(cal: Calendar) {
+export function geometry(cal: Calendar) {
   if (cal.kind === "weekly") {
     const arcs = [0, 1, 2, 3, 4].map((d) => [(d * 24 + cal.open / 3_600) / 168, (d * 24 + cal.close / 3_600) / 168] as const);
     return { arcs, ticks: 7, labels: DAYS.map((d, i) => [d, (i + 0.5) / 7] as const) };
@@ -33,6 +33,10 @@ function geometry(cal: Calendar) {
     labels: Array.from({ length: minutes }, (_, i) => [`${i}′`, i / minutes] as const),
   };
 }
+
+/** Where on the dial (0 to 1) the moment `at` falls. */
+export const dialFraction = (cal: Calendar, at: number) =>
+  cal.kind === "weekly" ? hourOfWeek(cal, at) / 168 : (at % cal.period) / cal.period;
 
 const PRESETS: [string, number][] = [
   ["Sat 02:15", 122.25],
@@ -54,7 +58,6 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
   const openArc = open ? geo.arcs.findIndex(([a, b]) => fraction >= a && fraction < b) : -1;
   const offset = weekly ? cal.offset : undefined;
 
-  const clockSeg = useIndicator<HTMLDivElement>(deployment.schedule);
   const chipSeg = useIndicator<HTMLDivElement>(preview);
 
   return (
@@ -63,37 +66,27 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
         <span className="mi card-title">Launch window</span>
         <span className="pm muted" style={{ fontSize: 12 }}>
           {preview === null ? "LIVE · " : "PREVIEW · "}
-          {weekly ? `${FUND_LABEL} · one week` : `${FUND_LABEL} · ${cal.period / 60}‑min cycle`}
+          {weekly ? `${fundLabel()} · one week` : `${fundLabel()} · ${cal.period / 60}‑min cycle`}
         </span>
       </div>
-      {clocks.length > 1 && (
-        <div className="clock-switch">
-          <div className="tabs seg" role="radiogroup" aria-label="Demo clock" ref={clockSeg}>
-            {clocks.map((c) => (
-              <button
-                key={c}
-                role="radio"
-                aria-checked={deployment.schedule === c}
-                className={`pill${deployment.schedule === c ? " on" : ""}`}
-                onClick={() => deployment.schedule !== c && setClock(c)}
-              >
-                {c === "weekly" ? "Fund hours" : "10‑min demo"}
-              </button>
-            ))}
-          </div>
-          <span className="note">
-            {weekly
-              ? "Real US fund hours: a full cycle takes a business day."
-              : "Same contracts on a fast clock: exit, hand off and settle in ten minutes."}
-          </span>
-        </div>
-      )}
       <svg
         className="dial"
         viewBox="-10 -10 460 460"
         role="img"
         aria-label={`The issuer's redemption windows drawn around a ${weekly ? "week" : "cycle"}. ${open ? "The window is open" : "The window is closed"}; the marker shows ${preview === null ? "now" : "the chosen time"}.`}
       >
+        <defs>
+          <radialGradient id="dial-hole" cx="38%" cy="30%" r="75%">
+            <stop offset="0" stopColor="var(--hole-hi)" />
+            <stop offset="0.55" stopColor="var(--hole-mid)" />
+            <stop offset="1" stopColor="var(--dial-hole)" />
+          </radialGradient>
+          <linearGradient id="dial-bezel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--bezel-hi)" />
+            <stop offset="1" stopColor="var(--bezel-lo)" />
+          </linearGradient>
+        </defs>
+        <circle className="bezel" cx={C} cy={C} r={R + 40} />
         <circle className="ring" cx={C} cy={C} r={R} />
         <circle className="ring-2" cx={C} cy={C} r={150} />
         <g className="ticks">
@@ -123,7 +116,7 @@ export function LaunchDial({ cal, now }: { cal: Calendar; now: number }) {
           <line x1={C} y1={C} x2={C} y2={34} stroke={open ? "var(--accent)" : "var(--lilac)"} strokeWidth={1.5} strokeDasharray="3 5" />
           <circle cx={C} cy={34} r={8} fill={open ? "var(--accent)" : "var(--lilac)"} />
         </g>
-        <circle className="hole" cx={C} cy={C} r={96} />
+        <circle className="hole" cx={C} cy={C} r={96} fill="url(#dial-hole)" />
         <text x={C} y={196} textAnchor="middle" className="pm" fontSize="12" fill="var(--muted)">
           {open ? "WINDOW CLOSES IN" : "NEXT WINDOW IN"}
         </text>

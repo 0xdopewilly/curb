@@ -2,6 +2,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDeployment, withClock } from "../config";
 
 export const reducedMotion = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -39,7 +40,18 @@ export const Ticker = memo(function Ticker({ value, className = "", style }: { v
     <span className={`ticker ${className}`} style={style}>
       <span className="sr-only">{value}</span>
       <span className="tk-ghost" aria-hidden="true">
-        {value}
+        {/* Each digit is sized like a wheel: as wide as the widest digit, so the row fits exactly. */}
+        {chars.map((c, i) =>
+          DIGITS.includes(c) ? (
+            <span key={i} className="tk-gd">
+              {DIGITS.map((n) => (
+                <span key={n}>{n}</span>
+              ))}
+            </span>
+          ) : (
+            c
+          ),
+        )}
       </span>
       <span className="tk-row" aria-hidden="true">
         {chars.map((c, i) => {
@@ -137,7 +149,7 @@ export function useIndicator<T extends HTMLElement>(active: unknown) {
   return ref;
 }
 
-type Kind = "page" | "theme";
+type Kind = "page" | "theme" | "clock";
 
 /** Runs a DOM update inside a view transition when the browser has them. */
 export function viewTransition(kind: Kind, update: () => void) {
@@ -150,9 +162,11 @@ export function viewTransition(kind: Kind, update: () => void) {
 }
 
 /** A router link that moves between pages with a view transition; same-page links scroll. */
-export function PageLink({ to, className, children, ...rest }: { to: string; className?: string; children: ReactNode } & Record<string, unknown>) {
+export function PageLink({ to: path, className, children, ...rest }: { to: string; className?: string; children: ReactNode } & Record<string, unknown>) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  useDeployment(); // re-render when the clock switches, so the link keeps it
+  const to = withClock(path);
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     const target = new URL(to, location.href);
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

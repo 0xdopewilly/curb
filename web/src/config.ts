@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { Networks } from "@stellar/stellar-sdk";
 
 /** A deployment written by scripts/deploy.sh. */
@@ -46,10 +47,30 @@ function choose(): Deployment {
   return d;
 }
 
-export const deployment: Deployment = choose();
+/**
+ * The deployment the app is showing. A live binding: `setClock` swaps it in
+ * place and every component that reads it re-renders through `useDeployment`,
+ * so switching clocks never reloads the page.
+ */
+export let deployment: Deployment = choose();
 
-/** Switch clocks: remembered, put in the URL so the link shares it, then reload. */
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+/** The current deployment; re-renders the caller when the clock switches. */
+export function useDeployment(): Deployment {
+  return useSyncExternalStore(subscribe, () => deployment);
+}
+
+export const deploymentFor = (clock: Clock): Deployment | undefined => testnet.find((d) => d.schedule === clock);
+
+/** Switch clocks in place: remembered, and kept in the URL so a shared link opens the same clock. */
 export function setClock(clock: Clock) {
+  const next = deploymentFor(clock);
+  if (!next || next === deployment) return;
   try {
     localStorage.setItem("curb.clock", clock);
   } catch {
@@ -58,8 +79,13 @@ export function setClock(clock: Clock) {
   const url = new URL(location.href);
   if (clock === "weekly") url.searchParams.delete("clock");
   else url.searchParams.set("clock", clock);
-  location.assign(url);
+  history.replaceState(history.state, "", url);
+  deployment = next;
+  for (const fn of listeners) fn();
 }
+
+/** A path with the current clock kept in its query, for links that should open the same clock. */
+export const withClock = (path: string) => (deployment.schedule === "rapid" && !path.includes("?") ? path.replace(/(#|$)/, "?clock=rapid$1") : path);
 
 export const network = {
   passphrase: Networks.TESTNET,
@@ -74,6 +100,6 @@ export const links = {
   runIt: "https://github.com/0xdopewilly/curb#run-it-yourself",
 };
 
-/** Shown on the fund token everywhere: it is a demo, not a security. */
-export const FUND_LABEL = deployment.label ?? deployment.fund.code;
+/** Shown on the fund token everywhere, e.g. TBILL‑D: it is a demo, not a security. */
+export const fundLabel = (d: Deployment = deployment) => d.label ?? d.fund.code;
 export const DECIMALS = 7;

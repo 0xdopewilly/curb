@@ -63,15 +63,15 @@ export function Hero() {
             : `On this demo clock the issuer’s desk opens for ${cal.open / 60} minutes in every ${cal.period / 60}. Curb pays you NAV in USDC at any moment, then waits for the window so you don’t have to.`}
         </p>
         <div className="cta-row">
-          <a href="#window" className="btn-accent">
+          <PageLink to="/exit" className="btn-accent">
             Exit at NAV
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3 13L13 3M6 3h7v7" stroke="currentColor" strokeWidth="1.8" fill="none" />
             </svg>
-          </a>
-          <a href="#fuel" className="btn-link">
+          </PageLink>
+          <PageLink to="/lend" className="btn-link">
             Lend USDC to the pool
-          </a>
+          </PageLink>
           <PageLink to="/docs" className="btn-link">
             How it works
           </PageLink>

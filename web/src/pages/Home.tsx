@@ -1,18 +1,16 @@
-import { useState } from "react";
-import { FlightPlan } from "../components/FlightPlan";
-import { Fuel } from "../components/Fuel";
-import { GoNoGo } from "../components/GoNoGo";
+import { ClockSwitch } from "../components/ClockSwitch";
+import { SegGauge } from "../components/Fuel";
 import { Hero } from "../components/Hero";
-import { LaunchDial } from "../components/LaunchDial";
-import { Mission } from "../components/Mission";
-import { Skel, Ticker } from "../components/motion";
+import { arc, dialFraction, geometry } from "../components/LaunchDial";
+import { PageLink, Skel, Ticker } from "../components/motion";
 import { Reveal } from "../components/Reveal";
-import { FUND_LABEL } from "../config";
-import { useCalendar, useNow, usePool } from "../hooks/useChain";
-import { compact, money, parseUnits } from "../lib/format";
-import { exitMath } from "../lib/pricing";
+import { fundLabel } from "../config";
+import { Verdict } from "../contracts/pool";
+import { useCalendar, useNow, usePool, useTickets, type PoolView } from "../hooks/useChain";
+import { isOpen, windowAt, type Calendar } from "../lib/calendar";
+import { bpsText, clock, compact, duration, money, navText, pct } from "../lib/format";
 
-const PRINCIPLES = [
+const RULES = [
   {
     t: "NAV, not the order book",
     d: "Exits are priced from the fund’s published NAV through a SEP‑40 feed. A stale or jumping NAV halts exits instead of mispricing them.",
@@ -27,75 +25,184 @@ const PRINCIPLES = [
   },
 ];
 
+const countdown = (s: number) => (s >= 3_600 ? clock(s) : duration(s));
+
+/** Live telemetry from the three contracts, docked under the hero. */
+function Dock({ pool, cal, now }: { pool: PoolView | undefined; cal: Calendar; now: number }) {
+  const s = pool?.state;
+  const f = pool?.preflight;
+  const open = isOpen(cal, now);
+  const w = windowAt(cal, now);
+  const go = f?.verdict === Verdict.Go;
+  const cells = [
+    { k: `NAV · ${fundLabel()}`, v: f ? navText(f.nav) : null, u: f ? `printed ${duration(now - Number(f.nav_timestamp))} ago` : "" },
+    { k: "POOL FUEL", v: s ? money(s.free_usdc, 0) : null, u: "USDC free to pay exits", tone: "accent" },
+    { k: "IN ORBIT", v: s ? compact(s.held_shares) : null, u: "shares awaiting the window", tone: "lilac" },
+    { k: "EXIT FEE NOW", v: s ? bpsText(s.fee_ppm_now) : null, u: s ? `pool ${pct(s.utilization_bps)} used` : "" },
+    { k: open ? "WINDOW CLOSES IN" : "NEXT WINDOW IN", v: countdown(open ? w.closesAt - now : w.opensAt - now), u: open ? "issuer open · curb open" : "curb open now" },
+  ];
+  return (
+    <section className="dock" aria-label="Live telemetry">
+      <div className="dock-head">
+        <span className="pm">
+          <span className={`live-dot${go || !f ? "" : " hold"}`} aria-hidden="true" />
+          LIVE TELEMETRY · STELLAR TESTNET · {f ? (go ? "NAV GUARD GO" : "NAV GUARD HOLD") : "READING…"}
+        </span>
+        <ClockSwitch />
+      </div>
+      <div className="dock-cells">
+        {cells.map((c) => (
+          <div className="dock-cell" key={c.k}>
+            <span className="k pm">{c.k}</span>
+            <span className={`v mi ${c.tone ?? ""}`}>{c.v === null ? <Skel w="6ch" /> : <Ticker value={c.v} />}</span>
+            <span className="u pm">{c.u}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function MiniDial({ cal, now }: { cal: Calendar; now: number }) {
+  const geo = geometry(cal);
+  const f = dialFraction(cal, now);
+  const a = f * 2 * Math.PI;
+  return (
+    <svg className="mini-dial" viewBox="0 0 440 440" aria-hidden="true">
+      <circle className="ring" cx="220" cy="220" r="186" />
+      {geo.arcs.map(([x, y], i) => (
+        <path key={i} className="arc" d={arc(x, y)} />
+      ))}
+      <circle className="pip" cx={220 + 186 * Math.sin(a)} cy={220 - 186 * Math.cos(a)} r="12" />
+      <circle className="core" cx="220" cy="220" r="120" />
+    </svg>
+  );
+}
+
+const ARC = "M20 170 C 180 10, 420 10, 580 170";
+/** Stage points along ARC (at t = 0.13, 0.38, 0.62, 0.87). */
+const STOPS = [
+  { x: 86, y: 116, l: "T+0", c: "accent" },
+  { x: 228, y: 57, l: "ORBIT", c: "lilac", k: "orbit" },
+  { x: 372, y: 57, l: "DESK", c: "lilac", k: "desk" },
+  { x: 514, y: 116, l: "T+1", c: "accent" },
+] as const;
+
+function MiniArc({ inOrbit, tickets }: { inOrbit: boolean; tickets: number }) {
+  const on = { orbit: inOrbit, desk: tickets > 0 };
+  return (
+    <svg className="mini-arc" viewBox="0 0 600 200" aria-hidden="true">
+      <path className="track" d={ARC} />
+      <path className="lit" d={ARC} pathLength={1} />
+      {STOPS.map((p) => (
+        <g key={p.l}>
+          <circle cx={p.x} cy={p.y} r="11" className={`n ${p.c}${"k" in p && on[p.k] ? " on" : ""}`} />
+          <text x={p.x} y={p.y + 38} textAnchor="middle" className="pm">
+            {p.l}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export function Home() {
   const pool = usePool();
   const cal = useCalendar();
+  const tickets = useTickets();
   const now = useNow();
-  const [sharesText, setSharesText] = useState("100");
-
   const p = pool.data;
-  const shares = parseUnits(sharesText);
-  const after =
-    p && shares && p.preflight.nav > 0n
-      ? Number(
-          exitMath(shares, p.preflight.nav, p.scale, p.state.held_value + p.state.in_flight, p.state.total_assets, p.fee)
-            .utilizationAfterBps,
-        )
-      : null;
+  const s = p?.state;
+  const open = isOpen(cal, now);
+  const w = windowAt(cal, now);
+  const flying = (tickets.data ?? []).filter((t) => !t.claimed).length;
 
   return (
     <main>
       <Hero />
+      <Reveal>
+        <Dock pool={p} cal={cal} now={now} />
+      </Reveal>
 
-      <section id="window" className="split" style={{ padding: "40px 0", borderTop: "1px solid var(--line)", scrollMarginTop: 12 }}>
+      <section className="modules" aria-label="Consoles">
         <Reveal>
-          <LaunchDial cal={cal} now={now} />
+          <PageLink to="/exit" className="module">
+            <span className="m-index mi" aria-hidden="true">01</span>
+            <div className="m-visual">
+              <MiniDial cal={cal} now={now} />
+              <span className="m-center pm">
+                <b>{countdown(open ? w.closesAt - now : w.opensAt - now)}</b>
+                {open ? "window open" : "to the window"}
+              </span>
+            </div>
+            <div className="m-copy">
+              <span className="m-kicker pm">CONSOLE 01 · EXIT</span>
+              <span className="m-title mi">Exit at NAV</span>
+              <span className="body">Sell {fundLabel()} for USDC in one ledger, any hour, priced by the fund’s own NAV.</span>
+            </div>
+            <span className="m-foot pm">
+              <span>{s ? `fee now ${bpsText(s.fee_ppm_now)}` : "…"}</span>
+              <span className="m-go">Open the console →</span>
+            </span>
+          </PageLink>
         </Reveal>
         <Reveal i={1}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <FlightPlan
-              pool={p}
-              scale={p?.scale ?? 10n ** 14n}
-              cal={cal}
-              now={now}
-              sharesText={sharesText}
-              setSharesText={setSharesText}
-            />
-            <div className="stats">
-              <div className="stat">
-                <span className="k pm">IN ORBIT · AWAITING WINDOW</span>
-                <span className="v pm">{p ? <Ticker value={`${compact(p.state.held_shares)} sh`} /> : <Skel w="7ch" />}</span>
-              </div>
-              <div className="stat">
-                <span className="k pm">POOL FUEL · USDC FREE</span>
-                <span className="v pm">{p ? <Ticker value={money(p.state.free_usdc, 0)} /> : <Skel w="7ch" />}</span>
-              </div>
+          <PageLink to="/lend" className="module">
+            <span className="m-index mi" aria-hidden="true">02</span>
+            <div className="m-visual m-tank">
+              <span className="m-big mi">{s ? <Ticker value={compact(s.free_usdc)} /> : <Skel w="5ch" />}</span>
+              <span className="pm muted">USDC FREE FUEL</span>
+              <SegGauge value={1 - (s?.utilization_bps ?? 0) / 10_000} segments={28} label="Free fuel" />
             </div>
-            {pool.isError && <p className="note err">Could not reach the Stellar RPC. Retrying…</p>}
-          </div>
+            <div className="m-copy">
+              <span className="m-kicker pm">CONSOLE 02 · LEND</span>
+              <span className="m-title mi">Fuel the pool</span>
+              <span className="body">Lend USDC, earn every exit fee and the fund’s carry while shares wait for their window.</span>
+            </div>
+            <span className="m-foot pm">
+              <span>{s ? `${pct(s.utilization_bps)} in orbit` : "…"}</span>
+              <span className="m-go">Open the console →</span>
+            </span>
+          </PageLink>
+        </Reveal>
+        <Reveal i={2}>
+          <PageLink to="/queue" className="module">
+            <span className="m-index mi" aria-hidden="true">03</span>
+            <div className="m-visual m-queue">
+              <MiniArc inOrbit={!!s && s.held_shares > 0n} tickets={flying} />
+              <span className="pm muted">
+                {s ? `${compact(s.held_shares)} sh in orbit · ${flying} ticket${flying === 1 ? "" : "s"} at the desk` : "reading the queue…"}
+              </span>
+            </div>
+            <div className="m-copy">
+              <span className="m-kicker pm">CONSOLE 03 · QUEUE</span>
+              <span className="m-title mi">Mission control</span>
+              <span className="body">Watch each exit fly from ignition to splashdown, and crank the queue yourself.</span>
+            </div>
+            <span className="m-foot pm">
+              <span>permissionless crank</span>
+              <span className="m-go">Open the console →</span>
+            </span>
+          </PageLink>
         </Reveal>
       </section>
 
-      <section className="principles" aria-label={`How Curb treats ${FUND_LABEL}`}>
-        {PRINCIPLES.map((x, i) => (
-          <Reveal key={x.t} i={i}>
-            <div className="principle">
-              <span className="t mi">{x.t}</span>
-              <span className="body">{x.d}</span>
-            </div>
-          </Reveal>
-        ))}
-      </section>
-
-      <Mission pool={p} cal={cal} now={now} />
-
-      <section className="sec split">
-        <Reveal>
-          <GoNoGo pool={p} now={now} />
-        </Reveal>
-        <Reveal i={1}>
-          <Fuel pool={p} afterBps={after} />
-        </Reveal>
+      <section className="rules" aria-label={`How Curb treats ${fundLabel()}`}>
+        <div className="rules-head">
+          <span className="pm muted">FLIGHT RULES</span>
+          <h2 className="mi">Three rules the contract keeps</h2>
+        </div>
+        <div className="rules-list">
+          {RULES.map((x, i) => (
+            <Reveal key={x.t} i={i}>
+              <div className="rule">
+                <span className="r-n mi" aria-hidden="true">0{i + 1}</span>
+                <span className="t mi">{x.t}</span>
+                <span className="body">{x.d}</span>
+              </div>
+            </Reveal>
+          ))}
+        </div>
       </section>
     </main>
   );

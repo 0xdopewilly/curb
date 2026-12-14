@@ -1,10 +1,10 @@
-import { FUND_LABEL } from "../config";
+import { fundLabel } from "../config";
 import { useActions } from "../hooks/useActions";
-import { useActivity, useTickets, type ActivityRow, type PoolView } from "../hooks/useChain";
+import { useActivity, useTickets, type Activity, type ActivityRow, type PoolView } from "../hooks/useChain";
 import { isOpen, windowAt, type Calendar } from "../lib/calendar";
 import { compact, duration, etLabel, money, navText, short } from "../lib/format";
 import { explorer } from "../lib/stellar";
-import { Flap, useInView } from "./motion";
+import { Flap, Swap, useInView } from "./motion";
 import { Reveal } from "./Reveal";
 
 /** Where each stage sits along the trajectory, as a share of its length: the comet lights them as it passes. */
@@ -25,55 +25,44 @@ const STAGES = [
   { n: "04 · T+1", t: "Splashdown", c: "var(--accent-ink)", d: "The desk settles in USDC to the pool. Lenders keep the fee and the carry." },
 ];
 
-export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: Calendar; now: number }) {
+/** The arc an exit flies, from ignition to splashdown, with live counts at each stage. */
+export function Trajectory({ pool }: { pool: PoolView | undefined }) {
   const tickets = useTickets();
-  const activity = useActivity();
-  const acts = useActions();
-  const offset = cal.kind === "weekly" ? cal.offset : undefined;
-  const open = isOpen(cal, now);
-  const w = windowAt(cal, now);
-  const held = pool?.state.held_shares ?? 0n;
-  const list = tickets.data ?? [];
-  const ready = list.filter((t) => !t.claimed && Number(t.settles_at) <= now);
-
   const traj = useInView<SVGSVGElement>();
-  const board = useInView<HTMLDivElement>();
-  const crankable = (held > 0n && open) || ready.length > 0;
-  const crankWhy = ready.length
-    ? `${ready.length} ticket${ready.length > 1 ? "s" : ""} ready to collect`
-    : held > 0n && open
-      ? `${compact(held)} ${FUND_LABEL} ready to hand to the desk`
-      : held > 0n
-        ? `Window opens ${etLabel(w.opensAt, offset)} (in ${duration(w.opensAt - now)})`
-        : list.length
-          ? `Next splashdown ${etLabel(Number(list[0].settles_at), offset)}`
-          : "Nothing in orbit right now";
-
+  const list = tickets.data ?? [];
+  const held = pool?.state.held_shares ?? 0n;
+  const counts = [
+    null,
+    held > 0n ? `${compact(held)} sh` : "empty",
+    `${list.filter((t) => !t.claimed).length} ticket${list.filter((t) => !t.claimed).length === 1 ? "" : "s"}`,
+    null,
+  ];
   return (
-    <section id="mission" className="sec" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      <Reveal>
-        <div className="sec-head">
-          <div className="sec-title">
-            <span className="label pm">MISSION PROFILE</span>
-            <h2 className="h2 mi">How one exit flies</h2>
-          </div>
-          <span className="pm muted" style={{ fontSize: 12 }}>
-            T+0 → T+1 business day
-          </span>
-        </div>
-      </Reveal>
-
-      <svg className="trajectory" viewBox="0 0 1200 240" width="100%" aria-hidden="true" ref={traj}>
+    <div className="card traj-card">
+      <svg className="trajectory" viewBox="0 0 1200 250" width="100%" aria-hidden="true" ref={traj}>
+        <defs>
+          <linearGradient id="traj-glow" x1="0" x2="1">
+            <stop offset="0" stopColor="var(--accent)" />
+            <stop offset="0.5" stopColor="var(--lilac)" />
+            <stop offset="1" stopColor="var(--accent)" />
+          </linearGradient>
+        </defs>
+        <path className="path-glow" d={PATH} stroke="url(#traj-glow)" />
         <path className="path" d={PATH} />
         <path className="comet" pathLength={1000} d={PATH} />
         {NODES.map((n, k) => (
           <g key={n.x} style={{ ["--k" as string]: k, ["--t" as string]: `${((n.f - 0.04) * 7).toFixed(2)}s` }}>
             <circle className="ping" cx={n.x} cy={n.y} r="7" fill="none" stroke={n.c} strokeWidth="1.5" />
+            <circle className="halo" cx={n.x} cy={n.y} r="18" fill={n.c} />
             <circle className="node" cx={n.x} cy={n.y} r="7" fill={n.c} />
+            {counts[k] && (
+              <text className="count pm" x={n.x} y={n.y - 26} textAnchor="middle">
+                {counts[k]}
+              </text>
+            )}
           </g>
         ))}
       </svg>
-
       <div className="stages">
         {STAGES.map((s, i) => (
           <Reveal key={s.t} i={i}>
@@ -87,119 +76,179 @@ export function Mission({ pool, cal, now }: { pool: PoolView | undefined; cal: C
           </Reveal>
         ))}
       </div>
+    </div>
+  );
+}
 
-      <div className="split" style={{ marginTop: 24 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="sec-head">
-            <span className="mi card-title">Flight board · live</span>
-            <span className="pm muted" style={{ fontSize: 12 }}>
-              from the pool and desk contracts
-            </span>
-          </div>
-          <div className="board pm stagger" ref={board}>
-            <div className="board-row head">
-              <span>FLIGHT</span>
-              <span>SHARES</span>
-              <span>USDC</span>
-              <span>STATUS</span>
-            </div>
-            <div className="board-row">
-              <span>In orbit</span>
-              <span>{compact(held)}</span>
-              <span>{pool ? money(pool.state.held_value) : "…"}</span>
-              <span className="status" style={{ color: held > 0n ? "var(--lilac)" : "var(--muted)" }}>
-                <i />
-                <Flap text={held === 0n ? "EMPTY" : open ? "WINDOW OPEN" : "AWAITING WINDOW"} />
-              </span>
-            </div>
-            {list.map((t) => {
-              const due = Number(t.settles_at) <= now;
-              return (
-                <div className="board-row" key={String(t.id)}>
-                  <span>
-                    Ticket #{String(t.id)}
-                    <br />
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      struck at {navText(t.nav)}
-                    </span>
-                  </span>
-                  <span>{compact(t.shares)}</span>
-                  <span>{money(t.payout)}</span>
-                  <span className="status" style={{ color: due ? "var(--accent-ink)" : "var(--lilac)" }}>
-                    <i />
-                    <Flap text={due ? "SPLASHDOWN READY" : `RE‑ENTRY · ${etLabel(Number(t.settles_at), offset)}`} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="card" style={{ padding: 20, gap: 12 }}>
-            <div className="card-head">
-              <span className="mi card-title">The crank</span>
-              <span className="pm muted" style={{ fontSize: 12 }}>
-                permissionless
-              </span>
-            </div>
-            <p className="note">
-              Anyone can push the queue forward: hand held shares to the desk while its window is open, and collect
-              tickets that have settled. It is never needed for your exit to pay.
-            </p>
-            <button
-              className={`go-btn${acts.busy === "crank" ? " busy" : ""}`}
-              disabled={!crankable || !!acts.busy}
-              onClick={() => void acts.crank()}
-            >
-              {acts.busy === "crank" ? "Waiting for the ledger…" : crankable ? "Run the crank" : "Nothing to crank yet"}
-            </button>
-            <span className="pm muted" style={{ fontSize: 12 }}>
-              {crankWhy}
-            </span>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="sec-head">
-            <span className="mi card-title">Recent flights</span>
-            <span className="pm muted" style={{ fontSize: 12 }}>
-              contract events · last 7 days
-            </span>
-          </div>
-          <div className="feed pm">
-            {activity.isLoading && <span className="note">Reading events…</span>}
-            {activity.data?.length === 0 && <span className="note">No activity yet.</span>}
-            {activity.data?.slice(0, 9).map((row, k) => <FeedRow key={row.id} row={row} now={now} k={k} />)}
-          </div>
-        </div>
+/** Every flight in the air: shares held for the window, and tickets at the desk. */
+export function FlightBoard({ pool, cal, now }: { pool: PoolView | undefined; cal: Calendar; now: number }) {
+  const tickets = useTickets();
+  const board = useInView<HTMLDivElement>();
+  const offset = cal.kind === "weekly" ? cal.offset : undefined;
+  const open = isOpen(cal, now);
+  const held = pool?.state.held_shares ?? 0n;
+  const list = tickets.data ?? [];
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="mi card-title">Flight board · live</span>
+        <span className="pm muted" style={{ fontSize: 12 }}>
+          from the pool and desk contracts
+        </span>
       </div>
-    </section>
+      <div className="board pm stagger" ref={board}>
+        <div className="board-row head">
+          <span>FLIGHT</span>
+          <span>SHARES</span>
+          <span>USDC</span>
+          <span>STATUS</span>
+        </div>
+        <div className="board-row">
+          <span>In orbit</span>
+          <span>{compact(held)}</span>
+          <span>{pool ? money(pool.state.held_value) : "…"}</span>
+          <span className="status" style={{ color: held > 0n ? "var(--lilac)" : "var(--muted)" }}>
+            <i />
+            <Flap text={held === 0n ? "EMPTY" : open ? "WINDOW OPEN" : "AWAITING WINDOW"} />
+          </span>
+        </div>
+        {list.map((t) => {
+          const due = Number(t.settles_at) <= now;
+          return (
+            <div className="board-row" key={String(t.id)}>
+              <span>
+                Ticket #{String(t.id)}
+                <br />
+                <span className="muted" style={{ fontSize: 11 }}>
+                  struck at {navText(t.nav)}
+                </span>
+              </span>
+              <span>{compact(t.shares)}</span>
+              <span>{money(t.payout)}</span>
+              <span className="status" style={{ color: due ? "var(--accent-ink)" : "var(--lilac)" }}>
+                <i />
+                <Flap text={due ? "SPLASHDOWN READY" : `RE‑ENTRY · ${etLabel(Number(t.settles_at), offset)}`} />
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The permissionless crank, and why it can or cannot run right now. */
+export function Crank({ pool, cal, now }: { pool: PoolView | undefined; cal: Calendar; now: number }) {
+  const tickets = useTickets();
+  const acts = useActions();
+  const offset = cal.kind === "weekly" ? cal.offset : undefined;
+  const open = isOpen(cal, now);
+  const w = windowAt(cal, now);
+  const held = pool?.state.held_shares ?? 0n;
+  const list = tickets.data ?? [];
+  const ready = list.filter((t) => !t.claimed && Number(t.settles_at) <= now);
+  const crankable = (held > 0n && open) || ready.length > 0;
+  const why = ready.length
+    ? `${ready.length} ticket${ready.length > 1 ? "s" : ""} ready to collect`
+    : held > 0n && open
+      ? `${compact(held)} ${fundLabel()} ready to hand to the desk`
+      : held > 0n
+        ? `Window opens ${etLabel(w.opensAt, offset)} (in ${duration(w.opensAt - now)})`
+        : list.length
+          ? `Next splashdown ${etLabel(Number(list[0].settles_at), offset)}`
+          : "Nothing in orbit right now";
+  return (
+    <div className="card crank-card">
+      <div className="card-head">
+        <span className="mi card-title">The crank</span>
+        <span className="pm muted" style={{ fontSize: 12 }}>
+          permissionless
+        </span>
+      </div>
+      <p className="note">
+        Anyone can push the queue forward: hand held shares to the desk while its window is open, and collect tickets
+        that have settled. It is never needed for your exit to pay. A keeper runs it every few minutes too.
+      </p>
+      <button
+        className={`go-btn${acts.busy === "crank" ? " busy" : ""}`}
+        disabled={!crankable || !!acts.busy}
+        onClick={() => void acts.crank()}
+      >
+        <Swap text={acts.busy === "crank" ? "Waiting for the ledger…" : crankable ? "Run the crank" : "Nothing to crank yet"} busy={acts.busy === "crank"} />
+      </button>
+      <span className="pm muted" style={{ fontSize: 12 }}>
+        <Flap text={why} />
+      </span>
+    </div>
+  );
+}
+
+/** Contract events, newest first; optionally only some kinds. */
+export function RecentFlights({
+  now,
+  title = "Recent flights",
+  kinds,
+  limit = 9,
+  empty = "No activity yet.",
+}: {
+  now: number;
+  title?: string;
+  kinds?: Activity["kind"][];
+  limit?: number;
+  empty?: string;
+}) {
+  const activity = useActivity();
+  const rows = (activity.data ?? []).filter((r) => !kinds || kinds.includes(r.event.kind)).slice(0, limit);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="mi card-title">{title}</span>
+        <span className="pm muted" style={{ fontSize: 12 }}>
+          contract events
+        </span>
+      </div>
+      <div className="feed pm">
+        {activity.isLoading && <span className="note">Reading events…</span>}
+        {activity.data && rows.length === 0 && <span className="note">{empty}</span>}
+        {rows.map((row, k) => (
+          <FeedRow key={row.id} row={row} now={now} k={k} />
+        ))}
+      </div>
+    </div>
   );
 }
 
 function FeedRow({ row, now, k }: { row: ActivityRow; now: number; k: number }) {
   const e = row.event;
+  const fund = fundLabel();
   let text: string;
+  let tone = "lilac";
   switch (e.kind) {
     case "exit":
-      text = `Exit · ${compact(e.shares)} ${FUND_LABEL} → ${money(e.out)} USDC · ${short(e.who)}`;
+      text = `Exit · ${compact(e.shares)} ${fund} → ${money(e.out)} USDC · ${short(e.who)}`;
+      tone = "accent";
       break;
     case "deposit":
       text = `Lend · ${money(e.assets)} USDC · ${short(e.who)}`;
       break;
     case "withdraw":
       text = `Withdraw · ${money(e.assets)} USDC · ${short(e.who)}`;
+      tone = "muted";
       break;
     case "submitted":
-      text = `Re‑entry · ticket #${e.ticket} · ${compact(e.shares)} ${FUND_LABEL} to the desk`;
+      text = `Re‑entry · ticket #${e.ticket} · ${compact(e.shares)} ${fund} to the desk`;
       break;
     case "collected":
       text = `Splashdown · ticket #${e.ticket} · ${money(e.payout)} USDC back`;
+      tone = "accent";
       break;
     case "drip":
-      text = `Demo shares · ${compact(e.amount)} ${FUND_LABEL} · ${short(e.who)}`;
+      text = `Demo shares · ${compact(e.amount)} ${fund} · ${short(e.who)}`;
+      tone = "muted";
       break;
   }
   return (
-    <div className="feed-row" style={{ ["--k" as string]: k }}>
+    <div className={`feed-row tone-${tone}`} style={{ ["--k" as string]: k }}>
       <span>{text}</span>
       <a href={explorer.tx(row.hash)} target="_blank" rel="noreferrer" title={`Ledger ${row.ledger}`}>
         {duration(now - row.at)} ago ↗

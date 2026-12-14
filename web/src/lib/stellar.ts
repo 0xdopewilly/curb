@@ -3,13 +3,13 @@ import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { Client as DeskClient } from "../contracts/desk";
 import { Client as FeedClient } from "../contracts/feed";
 import { Client as PoolClient } from "../contracts/pool";
-import { deployment, network } from "../config";
+import { deployment, network, type Deployment } from "../config";
 
 export const server = new rpc.Server(network.rpcUrl);
 export const horizon = new Horizon.Server(network.horizonUrl);
 
-export const USDC = new Asset(deployment.usdc.code, deployment.usdc.issuer);
-export const FUND = new Asset(deployment.fund.code, deployment.fund.issuer);
+export const usdcAsset = (d: Deployment = deployment) => new Asset(d.usdc.code, d.usdc.issuer);
+export const fundAsset = (d: Deployment = deployment) => new Asset(d.fund.code, d.fund.issuer);
 
 export type SignTransaction = (
   xdr: string,
@@ -28,17 +28,24 @@ const options = (contractId: string, signer?: Signer) => ({
   ...(signer ? { publicKey: signer.address, signTransaction: signer.signTransaction } : {}),
 });
 
-/** Read-only clients: every call is a simulation, nothing is signed. */
-export const read = {
-  pool: new PoolClient(options(deployment.pool)),
-  desk: new DeskClient(options(deployment.desk)),
-  feed: new FeedClient(options(deployment.feed)),
-};
+type Readers = { pool: PoolClient; desk: DeskClient; feed: FeedClient };
+const readers = new Map<string, Readers>();
 
-export function clients(signer: Signer) {
+/** Read-only clients for a deployment: every call is a simulation, nothing is signed. */
+export function read(d: Deployment = deployment): Readers {
+  let r = readers.get(d.pool);
+  if (!r) {
+    r = { pool: new PoolClient(options(d.pool)), desk: new DeskClient(options(d.desk)), feed: new FeedClient(options(d.feed)) };
+    readers.set(d.pool, r);
+  }
+  return r;
+}
+
+/** Signing clients for the deployment on screen. */
+export function clients(signer: Signer, d: Deployment = deployment) {
   return {
-    pool: new PoolClient(options(deployment.pool, signer)),
-    desk: new DeskClient(options(deployment.desk, signer)),
+    pool: new PoolClient(options(d.pool, signer)),
+    desk: new DeskClient(options(d.desk, signer)),
   };
 }
 

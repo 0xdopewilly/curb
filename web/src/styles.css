@@ -1143,26 +1143,6 @@ button {
   text-decoration: none;
 }
 
-/* The giant wordmark, as the user drew it on the board. */
-.wordmark {
-  font-family: "Host Grotesk", "Helvetica Neue", Arial, sans-serif;
-  font-size: clamp(120px, 21vw, 300px);
-  color: var(--wordmark);
-  border-top: 1px solid var(--wordmark-line);
-  overflow: hidden;
-  /* The band as drawn: 362px tall at full size, so the letters sit whole inside it. */
-  height: calc(20px + 1.14em);
-  padding: 20px 40px 0;
-  box-sizing: border-box;
-  user-select: none;
-}
-.wordmark div {
-  font-weight: 700;
-  line-height: 0.78;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-}
-
 /* ------------------------------------------------------------------ toast */
 
 /* ---------------------------------------------------------------- wallet chooser */
@@ -1577,6 +1557,12 @@ html.vt-theme *::after {
 .tk-ghost {
   visibility: hidden;
 }
+.tk-gd {
+  display: inline-grid;
+}
+.tk-gd > span {
+  grid-area: 1 / 1;
+}
 .tk-row {
   position: absolute;
   inset: 0;
@@ -1951,14 +1937,6 @@ html.vt-theme *::after {
   animation: sink 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-/* --- the wordmark rises from the bottom edge when you reach it; at rest it is exactly as drawn */
-.wordmark div {
-  transform: translateY(46%);
-  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.wordmark.in div {
-  transform: none;
-}
 
 /* ---------------------------------------------------------------- mobile */
 
@@ -2043,7 +2021,7 @@ html.vt-theme *::after {
   .reveal,
   .stagger > *,
   .trajectory .node,
-  .wordmark div {
+  .wordmark .wm-text {
     opacity: 1;
     transform: none;
   }

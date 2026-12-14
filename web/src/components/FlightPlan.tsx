@@ -1,6 +1,6 @@
 import type { Asset } from "@stellar/stellar-sdk";
 import { useState } from "react";
-import { FUND_LABEL } from "../config";
+import { fundLabel } from "../config";
 import { Verdict } from "../contracts/pool";
 import { useActions } from "../hooks/useActions";
 import { useAccount, type PoolView } from "../hooks/useChain";
@@ -10,7 +10,7 @@ import { exitMath } from "../lib/pricing";
 import { explorer } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 import { LAUNCH_EVENT } from "./Hero";
-import { Swap, Ticker } from "./motion";
+import { PageLink, Swap, Ticker } from "./motion";
 
 /** Sparks thrown off when an exit lands: angle and reach for each. */
 const SPARKS = Array.from({ length: 18 }, (_, i) => ({ a: i * 20 + (i % 3) * 6, d: 70 + ((i * 37) % 70) }));
@@ -67,7 +67,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
     action = { text: "Activate your testnet account", run: () => void acts.fundAccount(), busy: acts.busy === "fund" };
   else if (missing.length)
     action = {
-      text: `Add ${missing.map((a) => (a.code === acts.fundCode ? FUND_LABEL : a.code)).join(" and ")} to your wallet`,
+      text: `Add ${missing.map((a) => (a.code === acts.fundCode ? fundLabel() : a.code)).join(" and ")} to your wallet`,
       run: () => void acts.addTrustlines(missing),
       busy: acts.busy === "trust",
     };
@@ -75,7 +75,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
     action = { text: "Get 1,000 demo fund shares", run: () => void acts.claimShares(), busy: acts.busy === "faucet" };
   else if (halted) action = { text: "Exits paused · NAV guard says no‑go" };
   else if (!shares) action = { text: "Enter shares to exit" };
-  else if (shares > held) action = { text: `You hold ${compact(held)} ${FUND_LABEL}` };
+  else if (shares > held) action = { text: `You hold ${compact(held)} ${fundLabel()}` };
   else if (m && m.out > free) action = { text: `Not enough fuel · max ${money(free)} USDC` };
   else if (m && m.out <= 0n) action = { text: "Too small to exit" };
   else if (m)
@@ -94,7 +94,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
   const steps = acc
     ? [
         { label: "Testnet account", done: acc.exists },
-        { label: `Trustlines for ${FUND_LABEL} and USDC`, done: !!acc.fund && !!acc.usdc },
+        { label: `Trustlines for ${fundLabel()} and USDC`, done: !!acc.fund && !!acc.usdc },
         { label: "Approved by the transfer agent, holding shares", done: !!acc.fund?.authorized && held > 0n },
       ]
     : [];
@@ -124,7 +124,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
           <Ticker value={money(landed.out)} /> <span style={{ fontSize: 18, color: "var(--muted)" }}>USDC</span>
         </span>
         <span className="body">
-          In your wallet. Your {compact(landed.shares)} {FUND_LABEL} are now in orbit, queued for the issuer’s next window.
+          In your wallet. Your {compact(landed.shares)} {fundLabel()} are now in orbit, queued for the issuer’s next window.
         </span>
         <div className="facts pm" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 16 }}>
           <div>
@@ -141,9 +141,9 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
           </div>
         </div>
         <div className="cta-row">
-          <a href="#mission" className="go-btn" style={{ flex: "1 1 160px", textAlign: "center", textDecoration: "none" }}>
+          <PageLink to="/queue" className="go-btn" style={{ flex: "1 1 160px", textAlign: "center", textDecoration: "none" }}>
             Track it in orbit
-          </a>
+          </PageLink>
           <button className="ghost-btn" style={{ flex: "1 1 160px" }} onClick={() => setLanded(null)}>
             Fly again
           </button>
@@ -178,7 +178,7 @@ export function FlightPlan({ pool, scale, cal, now, sharesText, setSharesText }:
             inputMode="decimal"
             aria-label="Fund shares to exit"
           />
-          <span className="token pm">{FUND_LABEL}</span>
+          <span className="token pm">{fundLabel()}</span>
         </span>
       </label>
 

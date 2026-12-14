@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useIndicator } from "../components/motion";
-import { deployment, FUND_LABEL, links } from "../config";
+import { fundLabel, links, useDeployment } from "../config";
 import { explorer } from "../lib/stellar";
 
 const SECTIONS = [
@@ -49,6 +49,7 @@ function useReading(): string {
 }
 
 export function Docs() {
+  const deployment = useDeployment();
   const reading = useReading();
   const toc = useIndicator<HTMLElement>(reading);
   return (
@@ -97,7 +98,7 @@ export function Docs() {
           <tbody>
             <tr>
               <td>01 Ignition · T+0</td>
-              <td>The holder sells {FUND_LABEL} to the pool at NAV minus the fee and gets USDC at once.</td>
+              <td>The holder sells {fundLabel()} to the pool at NAV minus the fee and gets USDC at once.</td>
               <td><code>pool.exit(holder, shares, min_out)</code></td>
             </tr>
             <tr>
@@ -206,8 +207,8 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         <p>
           Curb runs twice on Stellar testnet (protocol 30), with the same contract code. <strong>Fund hours</strong>{" "}
           keeps a desk on US fund hours (T+1); the <strong>10‑min demo</strong> desk opens 3 minutes in every 10 and
-          settles 5 minutes later, so a whole cycle fits in a coffee break. Switch with the clock control on the home
-          page or the <code>?clock=rapid</code> link. This page shows the{" "}
+          settles 5 minutes later, so a whole cycle fits in a coffee break. Switch with the clock control on the Exit,
+          Lend and Queue pages, or the <code>?clock=rapid</code> link. This page shows the{" "}
           {deployment.schedule === "weekly" ? "Fund hours" : "10‑min demo"} deployment, made{" "}
           {deployment.deployedAt.slice(0, 10)}:
         </p>
@@ -226,7 +227,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
               <td><Id id={deployment.desk} /></td>
             </tr>
             <tr>
-              <th>{FUND_LABEL} (SAC)</th>
+              <th>{fundLabel()} (SAC)</th>
               <td>
                 <Id id={deployment.fund.contract} />
                 <br />
@@ -250,7 +251,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         <h2 id="mocks" className="mi">Real and mock</h2>
         <div className="callout">
           <p style={{ margin: 0 }}>
-            <strong>Mocks:</strong> the fund ({FUND_LABEL}, asset code <code>{deployment.fund.code}</code>) and its
+            <strong>Mocks:</strong> the fund ({fundLabel()}, asset code <code>{deployment.fund.code}</code>) and its
             issuer redemption desk. No real fund stands behind them. The desk’s faucet hands out demo shares and
             approves any wallet on the spot, which a real transfer agent would never do. Its NAV is published by our
             script: 1.0412 on 2026‑12‑14, accruing at 4.15% a year.
@@ -266,7 +267,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         <h2 id="run" className="mi">Run it yourself</h2>
         <p>
           The quickest way in is the app itself: press <strong>Connect wallet</strong>, pick{" "}
-          <strong>Test wallet in this browser</strong>, and the <a href="/?clock=rapid#window">flight plan</a> walks you
+          <strong>Test wallet in this browser</strong>, and the <a href="/exit?clock=rapid">flight plan</a> walks you
           from an empty account to an exit in about a minute. To run everything locally:
         </p>
         <pre>

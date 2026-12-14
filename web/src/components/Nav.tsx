@@ -9,63 +9,40 @@ import { useWallet } from "../lib/wallet";
 import { PageLink, Ticker, useIndicator } from "./motion";
 import { useToast } from "./Toasts";
 
-const SECTIONS = [
-  { id: "window", label: "Exit" },
-  { id: "fuel", label: "Lend" },
-  { id: "mission", label: "Queue" },
+const PAGES = [
+  { to: "/exit", label: "Exit" },
+  { to: "/lend", label: "Lend" },
+  { to: "/queue", label: "Queue" },
+  { to: "/docs", label: "Docs" },
 ] as const;
-
-/** Which home section is on screen, for the pill highlight. */
-function useActiveSection(enabled: boolean): string {
-  const [active, setActive] = useState("window");
-  useEffect(() => {
-    if (!enabled) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(e.target.id);
-      },
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
-    for (const s of SECTIONS) {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    }
-    // At the top of the page the hero is the exit: keep Exit lit there.
-    const hero = document.querySelector(".hero");
-    const top = new IntersectionObserver(([e]) => e.isIntersecting && setActive("window"), { threshold: 0.6 });
-    if (hero) top.observe(hero);
-    return () => {
-      io.disconnect();
-      top.disconnect();
-    };
-  }, [enabled]);
-  return active;
-}
 
 export function Nav() {
   const { pathname } = useLocation();
-  const onDocs = pathname.startsWith("/docs");
-  const active = useActiveSection(!onDocs);
+  const active = PAGES.find((p) => pathname.startsWith(p.to))?.to ?? null;
   const ledger = useLedger();
   const [theme, toggleTheme] = useTheme();
-  const pills = useIndicator<HTMLDivElement>(onDocs ? "docs" : active);
+  const pills = useIndicator<HTMLDivElement>(active);
   const [spun, setSpun] = useState(false);
+  const [lifted, setLifted] = useState(false);
+  useEffect(() => {
+    const on = () => setLifted(window.scrollY > 24);
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => removeEventListener("scroll", on);
+  }, []);
 
   return (
-    <nav className="nav" aria-label="Main">
+    <nav className={`nav${lifted ? " lifted" : ""}`} aria-label="Main">
       <PageLink to="/" className="brand mi" aria-label="Curb home">
         <span className="brand-dot" aria-hidden="true" />
         Curb
       </PageLink>
       <div className="pills seg" ref={pills}>
-        {SECTIONS.map((s) => (
-          <PageLink key={s.id} to={`/#${s.id}`} className={`pill${!onDocs && active === s.id ? " on" : ""}`}>
-            {s.label}
+        {PAGES.map((p) => (
+          <PageLink key={p.to} to={p.to} className={`pill${active === p.to ? " on" : ""}`} aria-current={active === p.to ? "page" : undefined}>
+            {p.label}
           </PageLink>
         ))}
-        <PageLink to="/docs" className={`pill${onDocs ? " on" : ""}`}>
-          Docs
-        </PageLink>
       </div>
       <div className="nav-right">
         <a className="live-chip pm" href={`${network.explorer}/ledger/${ledger.data?.sequence ?? ""}`} target="_blank" rel="noreferrer">

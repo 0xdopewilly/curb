@@ -3,7 +3,7 @@
 **Exit tokenized funds at NAV, any hour.** A USDC pool on Stellar that buys tokenized fund shares at the fund's published net asset value whenever a holder wants out, then redeems them with the issuer at the next window. Lenders earn the spread.
 
 - **Live app:** https://curb-exit.vercel.app
-- **10‑minute demo clock** (same contracts, a fast desk): https://curb-exit.vercel.app/?clock=rapid
+- **10‑minute demo clock** (same contracts, a fast desk): https://curb-exit.vercel.app/exit?clock=rapid
 - **Docs:** https://curb-exit.vercel.app/docs
 - Built for Stellar Hacks: Full Orbit. Runs on Stellar testnet (protocol 30). Mainnet port planned; see [Status](#status).
 
@@ -36,16 +36,16 @@ On Ethereum, Circle built a contract that swaps BlackRock's BUIDL for USDC, and 
 
 ![The launch window dial and the flight plan](docs/screens/home.png)
 
-1. Open https://curb-exit.vercel.app/?clock=rapid. The **10‑min demo** clock opens a 3‑minute issuer window every 10 minutes and settles 5 minutes later, so you can watch a whole cycle.
+1. Open https://curb-exit.vercel.app/exit?clock=rapid. The **10‑min demo** clock opens a 3‑minute issuer window every 10 minutes and settles 5 minutes later, so you can watch a whole cycle.
 2. Press **Connect wallet** and pick **Test wallet in this browser**: no extension needed, the app makes a testnet key and keeps it in your browser. Or pick **Stellar wallet** to use Varial (formerly Freighter), xBull, Lobstr, Albedo, Hana and others via Stellar Wallets Kit, set to **Testnet**.
 3. The **Flight plan** button walks you through it, one transaction per step:
    - **Activate your testnet account** (Friendbot)
    - **Add TBILL‑X and USDC to your wallet** (trustlines)
    - **Get 1,000 demo fund shares** (the mock desk's faucet approves your wallet and mints them)
    - **Escape now**: you are paid USDC at NAV minus the fee, with `min_out` 5 bps under the quote.
-4. Watch **How one exit flies**. Your shares sit in orbit until the next window. Press **Crank** yourself (anyone may), or let the keeper do it. About five minutes later the ticket settles and the next crank brings the USDC home.
+4. Open **Queue** to watch the exit fly. Your shares sit in orbit until the next window. Press **Crank** yourself (anyone may), or let the keeper do it. About five minutes later the ticket settles and the next crank brings the USDC home.
 5. Try the **Go / no‑go** drills: a thin‑market price spike is ignored; a stale NAV or a 3% NAV jump halts exits.
-6. **Fuel the pool** to lend. If you have no USDC yet, a **Swap 500 test XLM for USDC** step buys Circle's testnet USDC on the Stellar DEX. Withdraw any time from free USDC.
+6. Open **Lend** to fuel the pool. If you have no USDC yet, a **Swap 500 test XLM for USDC** step buys Circle's testnet USDC on the Stellar DEX. Withdraw any time from free USDC.
 
 The **Fund hours** clock (the default) is the same app on a desk that keeps US fund hours.
 

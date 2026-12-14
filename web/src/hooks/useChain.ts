@@ -1,7 +1,7 @@
 import { rpc, scValToNative } from "@stellar/stellar-sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { deployment } from "../config";
+import { useDeployment, type Deployment } from "../config";
 import type { FeeCurve, PoolState, Preflight, Ticket } from "../contracts/pool";
 import { fromSchedule, US_FUND_HOURS, type Calendar } from "../lib/calendar";
 import { horizon, read, server } from "../lib/stellar";
@@ -32,47 +32,62 @@ export interface PoolView {
   scale: bigint;
 }
 
-let feedScale: Promise<bigint> | null = null;
-const getFeedScale = () =>
-  (feedScale ??= read.feed.decimals().then((t) => 10n ** BigInt(t.result)));
+const feedScales = new Map<string, Promise<bigint>>();
+const getFeedScale = (d: Deployment) => {
+  let p = feedScales.get(d.feed);
+  if (!p) {
+    p = read(d).feed.decimals().then((t) => 10n ** BigInt(t.result));
+    p.catch(() => feedScales.delete(d.feed));
+    feedScales.set(d.feed, p);
+  }
+  return p;
+};
+
+/** Query options per deployment, so a page can prefetch the other clock. */
+export const poolQuery = (d: Deployment) => ({
+  queryKey: ["pool", d.pool],
+  queryFn: async (): Promise<PoolView> => {
+    const r = read(d);
+    const [state, preflight, fee, scale] = await Promise.all([r.pool.state(), r.pool.preflight(), r.pool.fee_curve(), getFeedScale(d)]);
+    return { state: state.result, preflight: preflight.result, fee: fee.result, scale };
+  },
+});
+
+export const scheduleQuery = (d: Deployment) => ({
+  queryKey: ["schedule", d.desk],
+  queryFn: async () => fromSchedule((await read(d).desk.schedule()).result),
+  staleTime: Infinity,
+});
+
+export const ticketsQuery = (d: Deployment) => ({
+  queryKey: ["tickets", d.pool],
+  queryFn: async (): Promise<Ticket[]> => (await read(d).pool.tickets()).result,
+});
 
 export function usePool() {
-  return useQuery({
-    queryKey: ["pool"],
-    queryFn: async (): Promise<PoolView> => {
-      const [state, preflight, fee, scale] = await Promise.all([
-        read.pool.state(),
-        read.pool.preflight(),
-        read.pool.fee_curve(),
-        getFeedScale(),
-      ]);
-      return { state: state.result, preflight: preflight.result, fee: fee.result, scale };
-    },
-    refetchInterval: 6_000,
-  });
+  const d = useDeployment();
+  return useQuery({ ...poolQuery(d), refetchInterval: 6_000 });
 }
 
 export function useTickets() {
-  return useQuery({
-    queryKey: ["tickets"],
-    queryFn: async (): Promise<Ticket[]> => (await read.pool.tickets()).result,
-    refetchInterval: 15_000,
-  });
+  const d = useDeployment();
+  return useQuery({ ...ticketsQuery(d), refetchInterval: 15_000 });
 }
 
 export function useCalendar(): Calendar {
-  const q = useQuery({
-    queryKey: ["schedule"],
-    queryFn: async () => fromSchedule((await read.desk.schedule()).result),
-    staleTime: Infinity,
-  });
-  return q.data ?? US_FUND_HOURS;
+  const d = useDeployment();
+  const q = useQuery(scheduleQuery(d));
+  return q.data ?? (d.schedule === "rapid" ? RAPID_GUESS : US_FUND_HOURS);
 }
 
+/** The demo clock's shape, shown for the moment before its desk answers. */
+const RAPID_GUESS: Calendar = { kind: "rapid", period: 600, open: 180, settle: 300 };
+
 export function useDeskReserve() {
+  const d = useDeployment();
   return useQuery({
-    queryKey: ["reserve"],
-    queryFn: async () => (await read.desk.reserve()).result,
+    queryKey: ["reserve", d.desk],
+    queryFn: async () => (await read(d).desk.reserve()).result,
     refetchInterval: 30_000,
   });
 }
@@ -92,8 +107,9 @@ export interface AccountView {
 const toStroops = (s: string) => BigInt(Math.round(Number(s) * 1e7));
 
 export function useAccount(address: string | null) {
+  const deployment = useDeployment();
   return useQuery({
-    queryKey: ["account", address],
+    queryKey: ["account", address, deployment.fund.code],
     enabled: !!address,
     refetchInterval: 8_000,
     queryFn: async (): Promise<AccountView> => {
@@ -126,11 +142,12 @@ export function useAccount(address: string | null) {
 }
 
 export function useLpBalance(address: string | null) {
+  const d = useDeployment();
   return useQuery({
-    queryKey: ["lp", address],
+    queryKey: ["lp", address, d.pool],
     enabled: !!address,
     refetchInterval: 8_000,
-    queryFn: async () => (await read.pool.balance({ account: address! })).result,
+    queryFn: async () => (await read(d).pool.balance({ account: address! })).result,
   });
 }
 
@@ -153,7 +170,8 @@ export interface ActivityRow {
 const PAGE_LIMIT = 200;
 /** The RPC scans a bounded ledger range per request; follow its cursor. */
 const MAX_PAGES = 15;
-const history: { cursor: string | null; rows: ActivityRow[] } = { cursor: null, rows: [] };
+/** Event history per pool: fetched once from the start, then followed by cursor. */
+const histories = new Map<string, { cursor: string | null; rows: ActivityRow[] }>();
 
 function parse(e: rpc.Api.EventResponse): ActivityRow | null {
   const topics = e.topic.map((t) => scValToNative(t));
@@ -182,10 +200,13 @@ function parse(e: rpc.Api.EventResponse): ActivityRow | null {
 
 /** Pool and desk events since deployment (within RPC retention), newest first. */
 export function useActivity() {
+  const deployment = useDeployment();
   return useQuery({
-    queryKey: ["activity"],
+    queryKey: ["activity", deployment.pool],
     refetchInterval: 12_000,
     queryFn: async (): Promise<ActivityRow[]> => {
+      let history = histories.get(deployment.pool);
+      if (!history) histories.set(deployment.pool, (history = { cursor: null, rows: [] }));
       const filters = [{ type: "contract" as const, contractIds: [deployment.pool, deployment.desk] }];
       if (!history.cursor) {
         const health = await server.getHealth();

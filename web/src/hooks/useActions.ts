@@ -2,9 +2,9 @@ import { Asset, Operation } from "@stellar/stellar-sdk";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useToast } from "../components/Toasts";
-import { deployment, network } from "../config";
+import { network, useDeployment } from "../config";
 import { explain } from "../lib/errors";
-import { clients, explorer, FUND, horizon, isNetworkError, send, sendClassic, USDC, type Signer } from "../lib/stellar";
+import { clients, explorer, fundAsset, horizon, isNetworkError, send, sendClassic, usdcAsset, type Signer } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 
 export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit" | "withdraw" | "crank";
@@ -38,6 +38,9 @@ export function useActions() {
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState<ActionKey | null>(null);
+  const deployment = useDeployment();
+  const USDC = usdcAsset(deployment);
+  const FUND = fundAsset(deployment);
 
   const run = useCallback(
     async <T,>(
@@ -103,7 +106,7 @@ export function useActions() {
   const claimShares = () =>
     run(
       "faucet",
-      async (s) => send(await prepare(() => clients(s).desk.faucet({ holder: s.address }))),
+      async (s) => send(await prepare(() => clients(s, deployment).desk.faucet({ holder: s.address }))),
       () => "The transfer agent approved you and sent 1,000 demo fund shares.",
       "desk",
     );
@@ -138,28 +141,28 @@ export function useActions() {
   const exit = (shares: bigint, minOut: bigint) =>
     run(
       "exit",
-      async (s) => send(await prepare(() => clients(s).pool.exit({ holder: s.address, shares, min_out: minOut }))),
+      async (s) => send(await prepare(() => clients(s, deployment).pool.exit({ holder: s.address, shares, min_out: minOut }))),
       () => "Escaped. USDC is in your wallet.",
     );
 
   const deposit = (assets: bigint, minShares: bigint) =>
     run(
       "deposit",
-      async (s) => send(await prepare(() => clients(s).pool.deposit({ lender: s.address, assets, min_shares: minShares }))),
+      async (s) => send(await prepare(() => clients(s, deployment).pool.deposit({ lender: s.address, assets, min_shares: minShares }))),
       () => "You are fuelling the pool.",
     );
 
   const withdraw = (shares: bigint, minAssets: bigint) =>
     run(
       "withdraw",
-      async (s) => send(await prepare(() => clients(s).pool.withdraw({ lender: s.address, shares, min_assets: minAssets }))),
+      async (s) => send(await prepare(() => clients(s, deployment).pool.withdraw({ lender: s.address, shares, min_assets: minAssets }))),
       () => "Withdrawn to your wallet.",
     );
 
   const crank = () =>
     run(
       "crank",
-      async (s) => send(await prepare(() => clients(s).pool.crank())),
+      async (s) => send(await prepare(() => clients(s, deployment).pool.crank())),
       (r) =>
         r.settled > 0
           ? `Splashdown: collected ${r.settled} ticket${r.settled > 1 ? "s" : ""} from the issuer desk.`
