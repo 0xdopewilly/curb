@@ -72,5 +72,8 @@ print('; '.join(reasons))")"
     else
       log "  crank failed: $report"
     fi
+  else
+    # A heartbeat, so the log shows the keeper is alive on quiet runs too.
+    log "ok: NAV $((age / 3600))h$(((age % 3600) / 60))m old, nothing to crank"
   fi
 done
