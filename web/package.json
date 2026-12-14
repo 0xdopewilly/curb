@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.mjs\"",
     "bindings": "node scripts/bindings.mjs",
     "e2e": "node e2e/flight.mjs"
   },

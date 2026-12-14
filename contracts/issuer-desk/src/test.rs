@@ -1,5 +1,7 @@
 extern crate std;
 
+mod vectors;
+
 use super::*;
 use curb_nav_feed::{NavFeed, NavFeedClient};
 use soroban_sdk::{

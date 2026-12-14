@@ -10,6 +10,7 @@ use soroban_sdk::{
 };
 
 mod invariants;
+mod vectors;
 
 pub const ONE: i128 = 100_000_000_000_000; // 1.0 at 14 decimals
 pub const USDC: i128 = 10_000_000; // 7 decimals

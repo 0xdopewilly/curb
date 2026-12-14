@@ -137,7 +137,8 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         </p>
         <p>
           The app quotes with a line‑for‑line BigInt port of the contract’s pricing module (
-          <code>web/src/lib/pricing.ts</code>), so the number you see is the number the contract computes.
+          <code>web/src/lib/pricing.ts</code>), so the number you see is the number the contract computes. The contract’s
+          tests generate 553 pricing vectors and the app’s tests replay them, so a one‑unit drift fails the build.
         </p>
 
         <h2 id="guard" className="mi">The NAV guard</h2>
@@ -272,7 +273,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           <code>{`git clone ${links.repo}
 cd curb
 
-# contracts: build and test (49 tests, including property tests)
+# contracts: build and test (51 tests, including property tests)
 stellar contract build
 cargo test
 

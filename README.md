@@ -62,7 +62,9 @@ git clone https://github.com/0xdopewilly/curb && cd curb
 cd web && npm ci && npm run dev          # http://localhost:5173
 CHROME=/path/to/chrome npm run e2e       # second terminal: a first-time visitor's whole flow, real txs
 
-# the contracts: 49 tests, including property tests
+npm test                                 # the app's maths against the contracts' vectors
+
+# the contracts: 51 tests, including property tests
 cd .. && cargo test
 stellar contract build                   # needs stellar-cli and the wasm32v1-none target
 ```
@@ -130,7 +132,7 @@ fee_bps = base_bps + slope_bps × u_after²   (4 + 30·u² here)
 out     = gross − gross × fee_bps / 10,000  (fee rounded up)
 ```
 
-Every rounding favours the pool, so no exit can make lenders poorer. The fee is quadratic in utilization: cheap while the pool is liquid and dear for the last dollars, which is when lenders carry the most risk and when new lenders should be paid to arrive. The app quotes with a line‑for‑line BigInt port of the contract's pricing module ([`web/src/lib/pricing.ts`](web/src/lib/pricing.ts)), so the number on screen is the number the contract computes.
+Every rounding favours the pool, so no exit can make lenders poorer. The fee is quadratic in utilization: cheap while the pool is liquid and dear for the last dollars, which is when lenders carry the most risk and when new lenders should be paid to arrive. The app quotes with a line‑for‑line BigInt port of the contract's pricing module ([`web/src/lib/pricing.ts`](web/src/lib/pricing.ts)), so the number on screen is the number the contract computes. Shared test vectors check that on every commit (see [Code](#code)).
 
 ### The NAV guard
 
@@ -158,8 +160,8 @@ A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppel
 contracts/
   interfaces/   shared types: SEP-40 PriceFeed client, Desk client, Ticket, checked mul-div
   nav-feed/     SEP-40 feed with publish guards (8 tests)
-  issuer-desk/  mock transfer agent: weekly or rapid schedule, tickets, faucet (11 tests)
-  pool/         Curb: exit, deposit, withdraw, crank, preflight, quote (28 tests incl. property tests)
+  issuer-desk/  mock transfer agent: weekly or rapid schedule, tickets, faucet (12 tests)
+  pool/         Curb: exit, deposit, withdraw, crank, preflight, quote (29 tests incl. property tests)
 web/            Vite + React + TypeScript app; contract clients generated from the wasm
 scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh
 deployments/    live contract addresses
@@ -167,6 +169,7 @@ deployments/    live contract addresses
 
 - soroban-sdk 28, OpenZeppelin `stellar-tokens` 0.8 for the pool share, `overflow-checks` on in release.
 - Property tests (`contracts/pool/src/test/invariants.rs`) run random sequences of deposits, exits, withdrawals, NAV prints and cranks, and check that the share price never falls while the NAV holds, that the balance sheet always adds up, that no exit pays more than the shares' NAV value, that a wind‑down settles everything, and that lenders lose at most rounding dust.
+- Shared vectors pin the app to the contracts. The pool's tests generate and check 553 pricing vectors (`contracts/pool/testdata/`), the desk's tests 3,624 calendar vectors (`contracts/issuer-desk/testdata/`), and `npm test` runs the app's TypeScript ports over the same files. A port that drifts by one unit, or one second, fails CI.
 - `cargo clippy --all-targets` is clean. `npm run build` type‑checks the app.
 
 ## Status
