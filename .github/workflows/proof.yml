@@ -1,0 +1,85 @@
+name: proof
+
+# Hourly on-chain proof against the live app and contracts.
+#
+#   1. web/e2e/flight.mjs (FLOW=proof): a headless browser uses the live app as a
+#      brand-new visitor. Exits at NAV on both clocks, lends, withdraws.
+#   2. web/e2e/cycle.mjs: follows the demo exit on-chain through the hand-off to
+#      the issuer desk and the settlement, cranking when there is work.
+#   3. Appends every transaction hash to runs.jsonl on the `proof` branch and
+#      rewrites that branch's README.md (web/e2e/proof-report.mjs).
+#
+# No secrets: each run makes a fresh wallet and funds it with Friendbot, and the
+# crank is permissionless. The job pushes only to the `proof` branch.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: proof
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: install
+        working-directory: web
+        run: npm ci
+      - name: flight
+        id: flight
+        continue-on-error: true
+        working-directory: web
+        env:
+          BASE: https://curb-exit.vercel.app
+          FLOW: proof
+          PROOF_OUT: ${{ runner.temp }}/run.json
+          CHROME: /usr/bin/google-chrome
+        run: node e2e/flight.mjs
+      - name: cycle
+        id: cycle
+        continue-on-error: true
+        working-directory: web
+        env:
+          PROOF_OUT: ${{ runner.temp }}/run.json
+        run: |
+          if [ -f "$PROOF_OUT" ]; then node e2e/cycle.mjs; else echo "no flight record"; exit 1; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: proof
+          path: proof-log
+      - name: record
+        env:
+          RUN: ${{ runner.temp }}/run.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cd proof-log
+          if [ -f "$RUN" ]; then
+            jq -c --arg url "$RUN_URL" '. + {actions: $url}' "$RUN" >> runs.jsonl
+          else
+            jq -nc --arg url "$RUN_URL" --arg at "$(date -u +%FT%TZ)" \
+              '{started: $at, ok: false, error: "the flight did not start", steps: [], actions: $url}' >> runs.jsonl
+          fi
+          node ../web/e2e/proof-report.mjs .
+          git config user.name "curb-proof"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add runs.jsonl README.md status.json
+          git commit -qm "Proof run $(date -u +%FT%TZ)"
+          for i in 1 2 3; do git push -q origin proof && break; sleep 5; git pull -q --rebase origin proof; done
+      - name: verdict
+        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success'
+        run: |
+          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}"
+          exit 1

@@ -1,55 +1,233 @@
 # Curb
 
-**Exit tokenized funds at NAV, any hour.** A USDC pool on Stellar that buys tokenized fund shares at the fund's published net asset value whenever a holder wants out, then redeems them with the issuer at the next window. Lenders earn the spread.
+**Exit tokenized funds at NAV, any hour.**
 
-- **Live app:** https://curb-exit.vercel.app
-- **10‑minute demo clock** (same contracts, a fast desk): https://curb-exit.vercel.app/exit?clock=rapid
-- **Docs:** https://curb-exit.vercel.app/docs
-- Built for Stellar Hacks: Full Orbit. Runs on Stellar testnet (protocol 30). Mainnet port planned; see [Status](#status).
+Curb is a USDC pool on Stellar. It buys tokenized fund shares at the fund's published price (its NAV) whenever a holder wants out, pays in the same ledger, and redeems the shares with the issuer at the next window. Lenders supply the USDC and earn the exit fees.
+
+[![ci](https://github.com/0xdopewilly/curb/actions/workflows/ci.yml/badge.svg)](https://github.com/0xdopewilly/curb/actions/workflows/ci.yml)
+[![hourly proof](https://github.com/0xdopewilly/curb/actions/workflows/proof.yml/badge.svg)](https://github.com/0xdopewilly/curb/tree/proof)
+[![keeper](https://github.com/0xdopewilly/curb/actions/workflows/keeper.yml/badge.svg)](https://github.com/0xdopewilly/curb/actions/workflows/keeper.yml)
+
+| | |
+|---|---|
+| **Live app** | https://curb-exit.vercel.app |
+| **10‑minute demo clock** (same contracts, a fast desk) | https://curb-exit.vercel.app/exit?clock=rapid |
+| **Hourly on‑chain proof** (every run, every transaction) | https://github.com/0xdopewilly/curb/tree/proof |
+| **Docs** | https://curb-exit.vercel.app/docs |
+| **Network** | Stellar testnet, protocol 30. Mainnet port with tiny balances planned, see [Status](#status-and-roadmap). |
+
+Built for **Stellar Hacks: Full Orbit**.
 
 ![Curb](docs/screens/hero.png)
 
-## The problem
+## Curb in one minute
 
-A tokenized money‑market fund redeems inside a window, typically business days 09:00 to 16:00 US Eastern, and pays the next business day. That is about 35 of the week's 168 hours. A holder who needs cash on a Saturday, or at 18:00 on a Tuesday, can wait until the window, or sell into a thin DEX book at whatever the bid happens to be.
+- **The problem.** A tokenized money‑market fund only redeems inside its issuer's window: business days, roughly 09:00 to 16:00 New York time, with cash the next business day. That is about 35 of the week's 168 hours. Outside it, a holder either waits or sells into a thin DEX order book at whatever price is there.
+- **What Curb does.** It buys the shares at any hour at the fund's own NAV, minus a small fee, and pays USDC in about five seconds. It then hands the shares to the issuer in the next window and collects the USDC back.
+- **Who pays for it.** Lenders fund the pool and earn every exit fee. The fee rises as the pool fills, so the last dollar of liquidity is the best paid.
+- **Why it is safe to price this way.** Curb never reads a DEX price. Every exit is priced from the NAV feed and checked by a guard inside the contract: a stale NAV or a sudden jump stops exits until a human looks.
 
-Thin books are also why lending against these tokens is dangerous. In February 2026 one trade in a thin market moved a Stellar lending oracle and about $10M left YieldBlox's pool. A fund share has one honest price a day, its NAV, and almost nobody in DeFi prices from it.
+## Contents
 
-## What Curb does
+- [For judges: where to look](#for-judges-where-to-look)
+- [Try it in two minutes](#try-it-in-two-minutes)
+- [On‑chain proof](#on-chain-proof)
+- [How it works](#how-it-works)
+- [Real and mock](#real-and-mock)
+- [Tests](#tests)
+- [Run it yourself](#run-it-yourself)
+- [Code map](#code-map)
+- [Glossary](#glossary)
+- [Status and roadmap](#status-and-roadmap)
+
+## For judges: where to look
+
+| Criterion | What to look at |
+|---|---|
+| **Working product** (30) | The [live app](https://curb-exit.vercel.app), with a built‑in test wallet so no extension is needed. The [hourly proof log](https://github.com/0xdopewilly/curb/tree/proof): a headless browser uses the live app every hour and records every transaction. A [keeper](.github/workflows/keeper.yml) keeps both deployments running every 10 minutes. |
+| **Innovation** (25) | Pricing from a SEP‑40 NAV feed, never a DEX. A pre‑flight guard inside the contract. A permissionless crank that hands shares to the issuer and collects settlement. A pool share whose value counts shares in orbit and USDC owed on tickets. See [How it works](#how-it-works). |
+| **Market fit** (25) | Tokenized funds redeem only in issuer windows. Holders who need cash outside them, and lending protocols that need somewhere to liquidate fund collateral at NAV, are the users. See [Who it is for](#who-it-is-for). |
+| **Code quality** (20) | 51 contract tests, including property tests over random sequences. 4,177 shared test vectors that pin the app's TypeScript maths to the contracts. Clippy clean, CI on every commit. See [Tests](#tests) and [`AGENTS.md`](AGENTS.md). |
+
+## Try it in two minutes
+
+![The launch window dial and the flight plan](docs/screens/home.png)
+
+1. Open https://curb-exit.vercel.app/exit?clock=rapid. The **10‑min demo** clock opens a 3‑minute issuer window every 10 minutes and settles 5 minutes later, so you can watch a whole cycle over a coffee.
+2. Press **Connect wallet** and pick **Test wallet in this browser**. No extension needed: the app makes a testnet key and keeps it in your browser. Or pick **Stellar wallet** to use Varial (formerly Freighter), xBull, Lobstr, Albedo, Hana and others through Stellar Wallets Kit, set to **Testnet**.
+3. The **Flight plan** button walks you through it, one real transaction per step:
+   - **Activate your testnet account** (Friendbot gives you test XLM).
+   - **Add TBILL‑X and USDC to your wallet** (trustlines).
+   - **Get 1,000 demo fund shares** (the mock issuer approves your wallet and mints them).
+   - **Escape now**: you are paid USDC at NAV minus the fee. The transaction refuses to pay less than 5 bps under the quote you saw.
+4. Open **Queue** to watch your exit fly. Your shares wait in orbit until the next window. Press **Run the crank** yourself (anyone may), or let the keeper do it. About five minutes later the ticket settles and the next crank brings the USDC home.
+5. On **Exit**, try the **NAV guard** drills: a thin‑market price spike is ignored; a stale NAV or a 3% NAV jump halts exits.
+6. Open **Lend** to fund the pool. If you have no USDC yet, a **Swap 500 test XLM for USDC** step buys Circle's testnet USDC on the Stellar DEX. Withdraw any time from free USDC.
+
+The **Fund hours** clock, the default, is the same app on a desk that keeps US fund hours. Switch clocks from any page; the page updates in place.
+
+## On‑chain proof
+
+### Every hour, a fresh visitor uses the live app
+
+A scheduled job, [`.github/workflows/proof.yml`](.github/workflows/proof.yml), runs every hour. It opens https://curb-exit.vercel.app in a headless browser as a brand‑new visitor and:
+
+1. makes a fresh wallet and activates it with Friendbot;
+2. on the **10‑min demo** clock, adds trustlines, gets demo shares and **exits 10 shares at NAV**;
+3. **lends** the USDC it was paid, then **withdraws** it;
+4. switches to the **Fund hours** clock in place and **exits 10 TBILL‑D** there too;
+5. follows the demo exit on‑chain until the pool has **handed the shares to the issuer desk**, the ticket has **settled**, and a crank has **collected the USDC** back into the pool.
+
+Each run appends its transaction hashes to [`runs.jsonl`](https://github.com/0xdopewilly/curb/blob/proof/runs.jsonl) on the `proof` branch and rewrites the [proof page](https://github.com/0xdopewilly/curb/tree/proof): totals, then a row per run linking every transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs no rights. The scripts are [`web/e2e/flight.mjs`](web/e2e/flight.mjs) and [`web/e2e/cycle.mjs`](web/e2e/cycle.mjs), and you can run them yourself.
+
+Hourly runs use no DEX liquidity: a run's USDC comes from its own exit. Each exit is 10 shares, so a month of runs uses a small part of the mock desk's cash reserve.
+
+### Live contracts
+
+Stellar testnet. Full addresses are in [`deployments/`](deployments).
+
+| | Fund hours (`testnet.json`) | 10‑min demo (`testnet-rapid.json`) |
+|---|---|---|
+| Pool | [`CBN2HDCG…3EUUYU`](https://stellar.expert/explorer/testnet/contract/CBN2HDCGGLZV32HDBTHPWU6UPXKTX6BEONDK7S27Q3RAVXQUB63EUUYU) | [`CDCH42YZ…XQGKKRG`](https://stellar.expert/explorer/testnet/contract/CDCH42YZNNWCNIFA5F2BAH27FQ4VZ7MTGJZKDFOGIE6PJM7NSXQGKKRG) |
+| NAV feed (SEP‑40) | [`CAP6L2AT…242FMG`](https://stellar.expert/explorer/testnet/contract/CAP6L2ATMQFPKGJ43AEUGKMYDC4P54S4VZD3BWEEJEQGQ64KOH242FMG) | [`CD5CY3U6…SQQ5EI3`](https://stellar.expert/explorer/testnet/contract/CD5CY3U6UENCQ4LNY5HZ5AJ4SXSGM46RU3GBPXZVMKGJWGGZ3SQQ5EI3) |
+| Issuer desk (mock) | [`CAMJOUOX…GTKBTH`](https://stellar.expert/explorer/testnet/contract/CAMJOUOXT6XHCXLYJBJ7FLQHR46HWMI6HZLB55ZWXMO66SMJ6ZGTKBTH) | [`CCRZ4QV7…RM565B`](https://stellar.expert/explorer/testnet/contract/CCRZ4QV7L2P35MO3EEOWA2X3QO322IWRE5UALCOGWL754MHSS4RM565B) |
+| Fund token (SAC) | [`CD3DC6ST…VD6W6N2`](https://stellar.expert/explorer/testnet/contract/CD3DC6ST2MQVAGWALHRH4SXKAV5Q6UU3HRO6KWNAY4ZNIW3BNVD6W6N2) TBILLD | [`CCDY4MDD…SLPBUN`](https://stellar.expert/explorer/testnet/contract/CCDY4MDD7WXFINOA6RBJUXHBXSGMTVAALSLD2SZUDHNTYBHN74SLPBUN) TBILLX |
+| USDC (SAC) | [`CBIELTK6…MXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA), Circle's testnet issuer `GBBD47IF…LLFLA5` | same |
+
+### Landmark transactions
+
+The first of each step, from the launch on 2026‑12‑14.
+
+Fund hours:
+
+| What | Transaction |
+|---|---|
+| Lender A deposits 20,000 USDC | [`54e20c52…`](https://stellar.expert/explorer/testnet/tx/54e20c5297cff1b9308c7729e4dcfcc1f027ec7f761a49bf8924e437acf10762) |
+| Lender B deposits 15,000 USDC | [`9c52d67e…`](https://stellar.expert/explorer/testnet/tx/9c52d67e4f49a7df9972a9c02aec07f6aa913ecc903cb15042c2df1dfd8f752b) |
+| A holder exits 400 TBILL‑D for 416.34 USDC (Monday, window open) | [`1cece4a0…`](https://stellar.expert/explorer/testnet/tx/1cece4a064155b1ad42c18c90c3ece319b524b0f8f07f47d043e584e5cf78709) |
+| A wallet with no special rights cranks: ticket #1, 400 shares struck at NAV 1.041279, settles Tuesday 09:00 New York | [`1a30d83a…`](https://stellar.expert/explorer/testnet/tx/1a30d83af0bec8aaf0656f08ee175e8805aa135908006e12157813bd9cde8b09) |
+
+10‑min demo:
+
+| What | Transaction |
+|---|---|
+| Lender C deposits 20,000 USDC | [`cafba1f7…`](https://stellar.expert/explorer/testnet/tx/cafba1f7c8ee8f16c6421b002fb4645794f8247f72d062e60cee35173f2493e9) |
+| A holder exits 250 TBILL‑X for 260.22 USDC | [`fc07246e…`](https://stellar.expert/explorer/testnet/tx/fc07246e03f3ceac1e333da3e9ebfa3c59bfaea194b99578eba3a208971c3e98) |
+| The keeper cranks in the window: ticket #1 | [`baa23ed8…`](https://stellar.expert/explorer/testnet/tx/baa23ed8b5fa43220d76a1d14d57a90d85a33596cb3de2b5e7a7065cfabd8339) |
+| Five minutes later the ticket has settled; the next crank collects 260.32 USDC into the pool, and lenders keep the 0.10 USDC fee | [`e94b9f46…`](https://stellar.expert/explorer/testnet/tx/e94b9f46ce0ba139454acc07882f47765d1f1ad4f83e59c4f9d684382f243e9e) |
+
+### Check it yourself
+
+Every number in the app is read from the chain. To read a pool directly with [stellar-cli](https://developers.stellar.org/docs/tools/cli):
+
+```bash
+POOL=CDCH42YZNNWCNIFA5F2BAH27FQ4VZ7MTGJZKDFOGIE6PJM7NSXQGKKRG   # the 10-min demo pool
+stellar keys generate reader --network testnet --fund            # any funded account can read
+stellar contract invoke --id $POOL --source reader --network testnet --send=no -- state
+stellar contract invoke --id $POOL --source reader --network testnet --send=no -- tickets
+stellar contract invoke --id $POOL --source reader --network testnet --send=no -- preflight
+```
+
+Or open a pool on stellar.expert and read its events: `exit`, `deposit`, `withdraw`, `submitted` (shares handed to the desk) and `collected` (USDC back).
+
+## How it works
+
+### One exit, start to finish
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor H as Holder
+    participant P as Curb pool
+    participant F as NAV feed (SEP-40)
+    participant D as Issuer desk
+    actor L as Lenders
+    L->>P: deposit USDC, receive CURB pool shares
+    H->>P: exit(shares, min_out)
+    P->>F: read NAV and run the guard
+    P-->>H: USDC at NAV minus the fee, same ledger
+    Note over P: the shares wait in orbit, valued at NAV
+    P->>D: crank, while the window is open: hand the shares over
+    D-->>P: ticket struck at NAV, settles T+1
+    P->>D: crank, after settlement: collect
+    D-->>P: USDC back in the pool
+    L->>P: withdraw USDC, fees included
+```
 
 | Stage | What happens | Contract call |
 |---|---|---|
 | 01 Ignition, T+0 | The holder sells fund shares to the pool at NAV minus a fee and is paid USDC in the same ledger, about five seconds. | `pool.exit(holder, shares, min_out)` |
-| 02 Orbit | The pool holds the shares. Their value follows the NAV, so lenders carry the fund's yield. | `pool.state()` |
+| 02 Orbit | The pool holds the shares. Their value follows the NAV, so lenders carry the fund's yield meanwhile. | `pool.state()` |
 | 03 Re‑entry | While the issuer's window is open, anyone cranks: the pool hands every held share to the redemption desk, which strikes them at NAV and opens a ticket. | `pool.crank()` → `desk.request_redemption` |
 | 04 Splashdown, T+1 | Once the ticket settles, the next crank collects the USDC back into the pool. | `pool.crank()` → `desk.claim` |
 
-Who it is for:
+### Who it is for
 
 - **Holders** of tokenized treasury and money‑market funds (treasurers, DAOs, market makers, wallets) who need cash outside fund hours.
 - **Lenders** who want a short, fee‑paying USDC position backed by fund shares valued at NAV.
-- **Lending protocols** that need somewhere to liquidate fund collateral at NAV at any hour. That is what makes lending against these tokens safe.
+- **Lending protocols** that need somewhere to liquidate fund collateral at NAV at any hour. That is what makes lending against these tokens safe. In February 2026 one trade in a thin market moved a Stellar lending oracle and about $10M left YieldBlox's pool. A fund share has one honest price a day, and Curb prices from it.
 
 On Ethereum, Circle built a contract that swaps BlackRock's BUIDL for USDC, and Ondo offers instant redemptions for its funds. We found nothing like it on Stellar.
 
-## Try it (about five minutes)
+### Pricing
 
-![The launch window dial and the flight plan](docs/screens/home.png)
+```
+gross   = shares × NAV                      (rounded down)
+u_after = (held value + in flight + gross) / total assets
+fee_bps = base_bps + slope_bps × u_after²   (4 + 30·u² here)
+out     = gross − gross × fee_bps / 10,000  (fee rounded up)
+```
 
-1. Open https://curb-exit.vercel.app/exit?clock=rapid. The **10‑min demo** clock opens a 3‑minute issuer window every 10 minutes and settles 5 minutes later, so you can watch a whole cycle.
-2. Press **Connect wallet** and pick **Test wallet in this browser**: no extension needed, the app makes a testnet key and keeps it in your browser. Or pick **Stellar wallet** to use Varial (formerly Freighter), xBull, Lobstr, Albedo, Hana and others via Stellar Wallets Kit, set to **Testnet**.
-3. The **Flight plan** button walks you through it, one transaction per step:
-   - **Activate your testnet account** (Friendbot)
-   - **Add TBILL‑X and USDC to your wallet** (trustlines)
-   - **Get 1,000 demo fund shares** (the mock desk's faucet approves your wallet and mints them)
-   - **Escape now**: you are paid USDC at NAV minus the fee, with `min_out` 5 bps under the quote.
-4. Open **Queue** to watch the exit fly. Your shares sit in orbit until the next window. Press **Crank** yourself (anyone may), or let the keeper do it. About five minutes later the ticket settles and the next crank brings the USDC home.
-5. Try the **Go / no‑go** drills: a thin‑market price spike is ignored; a stale NAV or a 3% NAV jump halts exits.
-6. Open **Lend** to fuel the pool. If you have no USDC yet, a **Swap 500 test XLM for USDC** step buys Circle's testnet USDC on the Stellar DEX. Withdraw any time from free USDC.
+The fee as the pool fills:
 
-The **Fund hours** clock (the default) is the same app on a desk that keeps US fund hours.
+| Pool used after your exit | 0% | 25% | 50% | 75% | 100% |
+|---|---|---|---|---|---|
+| Fee | 4 bps | 5.9 bps | 11.5 bps | 20.9 bps | 34 bps |
 
-With the test wallet, a first‑time visitor goes from nothing to an exit paid in USDC in about a minute. We run exactly this flow headless against the live contracts: activate, USDC trustline, DEX swap, lend, fund‑token trustline, demo shares, exit, withdraw.
+A worked example from the live app: exiting 100 TBILL‑D at NAV 1.041279 with the pool about 1% used gives 104.1279 USDC gross, a fee of about 4.0 bps (0.0417 USDC), and **104.09 USDC** paid.
+
+Every rounding favours the pool, so no exit can make lenders poorer. The fee is cheap while the pool is liquid and dear for the last dollars, which is when lenders carry the most risk and when new lenders should be paid to arrive. The app quotes with a line‑for‑line port of the contract's pricing module ([`web/src/lib/pricing.ts`](web/src/lib/pricing.ts)), so the number on screen is the number the contract computes. Shared test vectors check that on every commit.
+
+### The NAV guard
+
+Curb never reads a DEX price. Every exit runs a pre‑flight inside the contract and refuses unless the verdict is `Go`:
+
+| Check | Rule |
+|---|---|
+| Feed sanity | The feed refuses prints that are zero or negative, from the future, not newer than the last, or more than 10% from it. |
+| NAV age | Exits stop if the latest print is older than 26 hours. |
+| NAV move | Exits stop if the latest print moved more than 0.50% from the one before, until the admin acknowledges that exact print. |
+| Lender fairness | While the pool holds fund shares, deposits and withdrawals need the same trusted NAV, so nobody can enter or leave at a stale price. |
+| Pause | The admin can pause exits and deposits. Withdrawals are never paused. |
+
+### The crank and the keeper
+
+`crank()` is permissionless and never needed for an exit to pay. It collects settled tickets (`try_claim`, so one bad ticket cannot block the rest) and, while the desk is open, hands every held share to the desk. The pool authorizes its own transfer with `authorize_as_current_contract`, so the caller signs nothing on the pool's behalf. Open tickets are capped at 16.
+
+[`scripts/keeper.sh`](scripts/keeper.sh) cranks when there is work and publishes the day's NAV from a key that can do nothing else. A GitHub Actions workflow runs it every 10 minutes ([`keeper.yml`](.github/workflows/keeper.yml)), with a cron on our machine as a backup.
+
+### Lenders
+
+A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppelin's Stellar library) at `total assets / supply`. Total assets are free USDC, plus held fund shares at NAV, plus USDC the desk owes on open tickets. Only free USDC can be withdrawn; cash tied up in fund shares comes back at settlement. A lender's risks are the fund's NAV falling while shares are held, and the issuer failing to pay a ticket. The fee is the price of both.
+
+## Real and mock
+
+| | |
+|---|---|
+| **Real** | The pool contract, its pricing, guard and crank; the NAV feed contract (SEP‑40); Circle's testnet USDC, bought on the Stellar DEX; the fund token's compliance controls (a classic asset with `AUTH_REQUIRED`, revocable and clawback‑enabled, whose Stellar Asset Contract is administered by the desk, so only approved wallets can hold it); every transaction in the app and in the proof runs. |
+| **Mock** | The fund itself (TBILL‑D and TBILL‑X, no assets behind them) and the issuer's redemption desk. The desk is our stand‑in for a transfer agent: its faucet approves any wallet and mints demo shares, which no real fund would do. Its on‑chain description says `DEMO ONLY`. |
+| **Simulated** | The NAV. [`scripts/publish-nav.sh`](scripts/publish-nav.sh) publishes 1.0412 on 2026‑12‑14, accruing at 4.15% a year, as a T‑bill fund would. The guard drills in the app run in your browser using the contract's own limits; the contract's tests prove the contract refuses in the same cases (`stale_nav_stops_exits`, `a_large_move_waits_for_a_human`, `lenders_cannot_trade_on_a_bad_nav_while_shares_are_held`). |
+
+## Tests
+
+| Layer | What runs | Where |
+|---|---|---|
+| Contracts | 51 tests: pool 29, issuer desk 12, NAV feed 8, shared types 2. | `cargo test` |
+| Property tests | Random sequences of deposits, exits, withdrawals, NAV prints and cranks. They check that the share price never falls while the NAV holds, that the balance sheet always adds up, that no exit pays more than the shares' NAV value, that a wind‑down settles everything, and that lenders lose at most rounding dust. | [`contracts/pool/src/test/invariants.rs`](contracts/pool/src/test/invariants.rs) |
+| Shared vectors | The pool's tests write and check 553 pricing vectors, the desk's tests 3,624 calendar vectors. `npm test` runs the app's TypeScript ports over the same files, so a port that drifts by one unit, or one second, fails CI. | [`contracts/pool/testdata/`](contracts/pool/testdata), [`contracts/issuer-desk/testdata/`](contracts/issuer-desk/testdata), [`web/test/`](web/test) |
+| End to end | A first‑time visitor's whole flow in a real browser against the live contracts: activate, trustline, DEX swap, lend, trustline, demo shares, exit, withdraw. | [`web/e2e/flight.mjs`](web/e2e/flight.mjs) |
+| Hourly proof | The proof run above, every hour, against production. | [`proof.yml`](.github/workflows/proof.yml), [proof log](https://github.com/0xdopewilly/curb/tree/proof) |
+| CI | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm test`, type‑check and build, on every commit. | [`ci.yml`](.github/workflows/ci.yml) |
 
 ## Run it yourself
 
@@ -60,11 +238,16 @@ git clone https://github.com/0xdopewilly/curb && cd curb
 
 # the app, against the live testnet contracts
 cd web && npm ci && npm run dev          # http://localhost:5173
-CHROME=/path/to/chrome npm run e2e       # second terminal: a first-time visitor's whole flow, real txs
-
 npm test                                 # the app's maths against the contracts' vectors
 
-# the contracts: 51 tests, including property tests
+# second terminal: a first-time visitor's whole flow, real transactions
+CHROME=/path/to/chrome npm run e2e
+
+# the hourly proof run, by hand
+FLOW=proof PROOF_OUT=run.json CHROME=/path/to/chrome npm run e2e
+PROOF_OUT=run.json node e2e/cycle.mjs    # follows the exit until the USDC is back (up to 25 min)
+
+# the contracts
 cd .. && cargo test
 stellar contract build                   # needs stellar-cli and the wasm32v1-none target
 ```
@@ -81,104 +264,52 @@ scripts/keeper.sh mine                                            # NAV when due
 cd web && VITE_DEPLOYMENT=mine npm run dev
 ```
 
-## Real and mock
-
-| | |
-|---|---|
-| **Real** | The pool contract, its pricing, guard and crank; the NAV feed contract (SEP‑40); Circle's testnet USDC, bought on the Stellar DEX; the fund token's compliance controls (a classic asset with `AUTH_REQUIRED`, revocable and clawback‑enabled, whose Stellar Asset Contract is administered by the desk, so only approved wallets can hold it); every transaction in the app. |
-| **Mock** | The fund itself (TBILL‑D and TBILL‑X, no assets behind them) and the issuer's redemption desk. The desk is our stand‑in for a transfer agent: its faucet approves any wallet and mints demo shares, which no real fund would do. Its on‑chain description says `DEMO ONLY`. |
-| **Simulated** | The NAV. `scripts/publish-nav.sh` publishes 1.0412 on 2026‑12‑14, accruing at 4.15% a year, as a T‑bill fund would. The guard drills in the app run in your browser using the contract's own limits; the contract's tests prove the contract refuses in the same cases (`stale_nav_stops_exits`, `a_large_move_waits_for_a_human`, `lenders_cannot_trade_on_a_bad_nav_while_shares_are_held`). |
-
-## Contracts
-
-Stellar testnet. Full addresses are in [`deployments/`](deployments).
-
-| | Fund hours (`testnet.json`) | 10‑min demo (`testnet-rapid.json`) |
-|---|---|---|
-| Pool | [`CBN2HDCG…3EUUYU`](https://stellar.expert/explorer/testnet/contract/CBN2HDCGGLZV32HDBTHPWU6UPXKTX6BEONDK7S27Q3RAVXQUB63EUUYU) | [`CDCH42YZ…XQGKKRG`](https://stellar.expert/explorer/testnet/contract/CDCH42YZNNWCNIFA5F2BAH27FQ4VZ7MTGJZKDFOGIE6PJM7NSXQGKKRG) |
-| NAV feed (SEP‑40) | [`CAP6L2AT…242FMG`](https://stellar.expert/explorer/testnet/contract/CAP6L2ATMQFPKGJ43AEUGKMYDC4P54S4VZD3BWEEJEQGQ64KOH242FMG) | [`CD5CY3U6…SQQ5EI3`](https://stellar.expert/explorer/testnet/contract/CD5CY3U6UENCQ4LNY5HZ5AJ4SXSGM46RU3GBPXZVMKGJWGGZ3SQQ5EI3) |
-| Issuer desk (mock) | [`CAMJOUOX…GTKBTH`](https://stellar.expert/explorer/testnet/contract/CAMJOUOXT6XHCXLYJBJ7FLQHR46HWMI6HZLB55ZWXMO66SMJ6ZGTKBTH) | [`CCRZ4QV7…RM565B`](https://stellar.expert/explorer/testnet/contract/CCRZ4QV7L2P35MO3EEOWA2X3QO322IWRE5UALCOGWL754MHSS4RM565B) |
-| Fund token (SAC) | [`CD3DC6ST…VD6W6N2`](https://stellar.expert/explorer/testnet/contract/CD3DC6ST2MQVAGWALHRH4SXKAV5Q6UU3HRO6KWNAY4ZNIW3BNVD6W6N2) TBILLD | [`CCDY4MDD…SLPBUN`](https://stellar.expert/explorer/testnet/contract/CCDY4MDD7WXFINOA6RBJUXHBXSGMTVAALSLD2SZUDHNTYBHN74SLPBUN) TBILLX |
-| USDC (SAC) | [`CBIELTK6…MXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA), Circle testnet issuer `GBBD47IF…LLFLA5` | same |
-
-### On‑chain evidence
-
-Fund hours:
-
-| What | Transaction |
-|---|---|
-| Lender A deposits 20,000 USDC | [`54e20c52…`](https://stellar.expert/explorer/testnet/tx/54e20c5297cff1b9308c7729e4dcfcc1f027ec7f761a49bf8924e437acf10762) |
-| Lender B deposits 15,000 USDC | [`9c52d67e…`](https://stellar.expert/explorer/testnet/tx/9c52d67e4f49a7df9972a9c02aec07f6aa913ecc903cb15042c2df1dfd8f752b) |
-| Holder exits 400 TBILL‑D for 416.34 USDC (Monday, window open) | [`1cece4a0…`](https://stellar.expert/explorer/testnet/tx/1cece4a064155b1ad42c18c90c3ece319b524b0f8f07f47d043e584e5cf78709) |
-| A wallet with no special rights cranks: ticket #1, 400 shares struck at NAV 1.041279, settles Tue 09:00 ET | [`1a30d83a…`](https://stellar.expert/explorer/testnet/tx/1a30d83af0bec8aaf0656f08ee175e8805aa135908006e12157813bd9cde8b09) |
-
-10‑min demo:
-
-| What | Transaction |
-|---|---|
-| Lender C deposits 20,000 USDC | [`cafba1f7…`](https://stellar.expert/explorer/testnet/tx/cafba1f7c8ee8f16c6421b002fb4645794f8247f72d062e60cee35173f2493e9) |
-| Holder exits 250 TBILL‑X for 260.22 USDC | [`fc07246e…`](https://stellar.expert/explorer/testnet/tx/fc07246e03f3ceac1e333da3e9ebfa3c59bfaea194b99578eba3a208971c3e98) |
-| Keeper cranks in the window: ticket #1 | [`baa23ed8…`](https://stellar.expert/explorer/testnet/tx/baa23ed8b5fa43220d76a1d14d57a90d85a33596cb3de2b5e7a7065cfabd8339) |
-| Five minutes later the ticket settles; the next crank collects 260.32 USDC into the pool (lenders keep the 0.10 USDC fee) | [`e94b9f46…`](https://stellar.expert/explorer/testnet/tx/e94b9f46ce0ba139454acc07882f47765d1f1ad4f83e59c4f9d684382f243e9e) |
-
-## How it works
-
-### Pricing
-
-```
-gross   = shares × NAV                      (rounded down)
-u_after = (held value + in flight + gross) / total assets
-fee_bps = base_bps + slope_bps × u_after²   (4 + 30·u² here)
-out     = gross − gross × fee_bps / 10,000  (fee rounded up)
-```
-
-Every rounding favours the pool, so no exit can make lenders poorer. The fee is quadratic in utilization: cheap while the pool is liquid and dear for the last dollars, which is when lenders carry the most risk and when new lenders should be paid to arrive. The app quotes with a line‑for‑line BigInt port of the contract's pricing module ([`web/src/lib/pricing.ts`](web/src/lib/pricing.ts)), so the number on screen is the number the contract computes. Shared test vectors check that on every commit (see [Code](#code)).
-
-### The NAV guard
-
-Curb never reads a DEX price. Every exit runs a pre‑flight inside the contract and refuses unless the verdict is `Go`:
-
-| Check | Rule |
-|---|---|
-| Feed sanity | The feed refuses prints that are zero or negative, from the future, not newer than the last, or more than 10% from it. |
-| NAV age | Exits stop if the latest print is older than 26 hours. |
-| NAV move | Exits stop if the latest print moved more than 0.50% from the one before, until the admin acknowledges that exact print. |
-| Lender fairness | While the pool holds fund shares, deposits and withdrawals need the same trusted NAV, so nobody can enter or leave at a stale price. |
-| Pause | The admin can pause exits and deposits. Withdrawals are never paused. |
-
-### The crank
-
-`crank()` is permissionless and never needed for an exit to pay. It collects settled tickets (`try_claim`, so one bad ticket cannot block the rest) and, while the desk is open, hands every held share to the desk. The pool authorizes its own transfer with `authorize_as_current_contract`, so the caller signs nothing on the pool's behalf. Open tickets are capped at 16. [`scripts/keeper.sh`](scripts/keeper.sh) runs it when there is work, and publishes the day's NAV from a key that can do nothing else.
-
-### Lenders
-
-A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppelin's Stellar library) at `total assets / supply`, where total assets are free USDC, plus held fund shares at NAV, plus USDC the desk owes on open tickets. Only free USDC can be withdrawn. Cash tied up in fund shares comes back at settlement. A lender's risks are the fund's NAV falling while shares are held, and the issuer failing to pay a ticket; the fee is the price of both.
-
-## Code
+## Code map
 
 ```
 contracts/
   interfaces/   shared types: SEP-40 PriceFeed client, Desk client, Ticket, checked mul-div
-  nav-feed/     SEP-40 feed with publish guards (8 tests)
-  issuer-desk/  mock transfer agent: weekly or rapid schedule, tickets, faucet (12 tests)
-  pool/         Curb: exit, deposit, withdraw, crank, preflight, quote (29 tests incl. property tests)
-web/            Vite + React + TypeScript app; contract clients generated from the wasm
+  nav-feed/     SEP-40 feed with publish guards
+  issuer-desk/  MOCK transfer agent: weekly or rapid schedule, tickets, faucet
+  pool/         Curb: exit, deposit, withdraw, crank, preflight, quote, state
+web/
+  src/pages/    Home, Exit, Lend, Queue, Docs
+  src/lib/      pricing.ts and calendar.ts (ports of the contracts), Stellar clients, wallets
+  e2e/          flight.mjs (browser), cycle.mjs (on-chain follow-through), proof-report.mjs
+  test/         the shared-vector tests
 scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh
 deployments/    live contract addresses
+.github/        ci.yml, keeper.yml (every 10 min), proof.yml (hourly)
 ```
 
 - soroban-sdk 28, OpenZeppelin `stellar-tokens` 0.8 for the pool share, `overflow-checks` on in release.
-- Property tests (`contracts/pool/src/test/invariants.rs`) run random sequences of deposits, exits, withdrawals, NAV prints and cranks, and check that the share price never falls while the NAV holds, that the balance sheet always adds up, that no exit pays more than the shares' NAV value, that a wind‑down settles everything, and that lenders lose at most rounding dust.
-- Shared vectors pin the app to the contracts. The pool's tests generate and check 553 pricing vectors (`contracts/pool/testdata/`), the desk's tests 3,624 calendar vectors (`contracts/issuer-desk/testdata/`), and `npm test` runs the app's TypeScript ports over the same files. A port that drifts by one unit, or one second, fails CI.
-- `cargo clippy --all-targets` is clean. `npm run build` type‑checks the app.
+- The app: Vite, React 19, TypeScript, @stellar/stellar-sdk, Stellar Wallets Kit. Contract clients are generated from the wasm.
+- [`AGENTS.md`](AGENTS.md) lists the commands and the rules the code keeps.
 
-## Status
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **NAV** | Net asset value: what one fund share is worth, published by the fund once a day. |
+| **Redemption window** | The hours in which the issuer accepts redemptions. Outside them a holder must wait. |
+| **T+1** | Cash arrives one business day after the redemption is struck. |
+| **Ticket** | The issuer desk's record of a redemption: shares, the NAV it was struck at, the USDC owed, and when it settles. |
+| **Crank** | A public function anyone may call to move the queue forward: hand shares to the desk, collect settled tickets. |
+| **Utilization** | How much of the pool's value is tied up in fund shares and open tickets rather than free USDC. |
+| **bps** | Basis points. 1 bp is 0.01%, so 4 bps on 100 USDC is 0.04 USDC. |
+| **SEP‑40** | Stellar's standard interface for price feeds. Curb's NAV feed implements it. |
+| **SEP‑41** | Stellar's standard token interface. The `CURB` pool share implements it. |
+| **SAC** | Stellar Asset Contract: the contract face of a classic Stellar asset such as USDC. |
+| **Trustline** | A Stellar account's opt‑in to hold an asset. |
+| **Friendbot** | The testnet faucet that funds new accounts with test XLM. |
+
+## Status and roadmap
 
 Done:
 - Contracts on testnet with real USDC and two live deployments.
-- Full exit, hand‑off and settlement cycles on‑chain.
-- Web app with wallet connect.
-- Keeper script, run every 10 minutes by a GitHub Actions workflow ([`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)).
+- Full exit, hand‑off and settlement cycles on‑chain, proved every hour.
+- Web app with its own pages for Exit, Lend and Queue, a test wallet and Stellar Wallets Kit.
+- Keeper every 10 minutes and the hourly proof run, both on GitHub Actions.
 
 Next:
 - Port to Stellar mainnet with tiny balances, behind the same declared mock fund.

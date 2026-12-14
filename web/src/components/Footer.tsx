@@ -26,6 +26,7 @@ export function Footer() {
           <PageLink to="/lend">Lend</PageLink>
           <PageLink to="/queue">Queue</PageLink>
           <PageLink to="/docs">Docs</PageLink>
+          <a href={links.proof} target="_blank" rel="noreferrer">Hourly proof ↗</a>
           <a href={links.repo} target="_blank" rel="noreferrer">GitHub ↗</a>
           <a href={links.runIt} target="_blank" rel="noreferrer">Run it yourself ↗</a>
         </div>

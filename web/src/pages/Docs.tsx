@@ -10,6 +10,7 @@ const SECTIONS = [
   ["guard", "The NAV guard"],
   ["lenders", "Lenders"],
   ["contracts", "Contracts"],
+  ["proof", "Hourly proof"],
   ["mocks", "Real and mock"],
   ["run", "Run it yourself"],
   ["errors", "Errors"],
@@ -246,6 +247,19 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
         </table>
         <p>
           Source, tests and deploy scripts: <a href={links.repo}>{links.repo.replace("https://", "")}</a>.
+        </p>
+
+        <h2 id="proof" className="mi">Hourly proof</h2>
+        <p>
+          Every hour a scheduled job opens this app in a headless browser as a brand‑new visitor and uses it for real:
+          a fresh wallet exits 10 shares at NAV on the 10‑min demo clock, lends the USDC and withdraws it, switches to
+          Fund hours in place and exits there too. It then follows the demo exit on‑chain until the pool has handed
+          the shares to the desk and collected the USDC back, cranking itself when there is work.
+        </p>
+        <p>
+          Every run and every transaction is logged on the <a href={links.proof}>proof branch</a>, with a link to each
+          transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs
+          no rights.
         </p>
 
         <h2 id="mocks" className="mi">Real and mock</h2>

@@ -27,7 +27,15 @@ npm run dev                         # app against the live testnet contracts, no
 npm run build                       # type-check + production build
 npm run bindings                    # regenerate TS clients after a contract change (needs a build first)
 CHROME=/path/to/chrome npm run e2e  # end-to-end against the live contracts (app running on BASE, default :5173)
+FLOW=proof PROOF_OUT=run.json CHROME=… npm run e2e   # the hourly proof run (no DEX swap, exits on both clocks)
+PROOF_OUT=run.json node e2e/cycle.mjs                 # follow that exit through hand-off and settlement
+node e2e/proof-report.mjs <dir>                       # runs.jsonl -> README.md + status.json (proof branch)
 ```
+
+## Scheduled jobs
+
+- `.github/workflows/keeper.yml` every 10 minutes: `scripts/keeper.sh` (NAV when due, crank when there is work). Uses the `CURB_KEEPER_SECRET` testnet key.
+- `.github/workflows/proof.yml` hourly: the proof run against production, logged to the `proof` branch. No secrets. Pushes only to `proof`.
 
 ## Environment
 

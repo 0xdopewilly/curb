@@ -98,6 +98,7 @@ export const network = {
 export const links = {
   repo: "https://github.com/0xdopewilly/curb",
   runIt: "https://github.com/0xdopewilly/curb#run-it-yourself",
+  proof: "https://github.com/0xdopewilly/curb/tree/proof",
 };
 
 /** Shown on the fund token everywhere, e.g. TBILL‑D: it is a demo, not a security. */
