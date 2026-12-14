@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useCalendar, useNow } from "../hooks/useChain";
+import { isOpen, windowAt } from "../lib/calendar";
+import { etLabel } from "../lib/format";
+
+/** Fired after a successful exit: the hero coin leaves orbit. */
+export const LAUNCH_EVENT = "curb:launch";
+
+export function Hero() {
+  const cal = useCalendar();
+  const now = useNow(15_000);
+  const open = isOpen(cal, now);
+  const w = windowAt(cal, now);
+  const [launch, setLaunch] = useState(0);
+
+  useEffect(() => {
+    const go = () => setLaunch((n) => n + 1);
+    window.addEventListener(LAUNCH_EVENT, go);
+    return () => window.removeEventListener(LAUNCH_EVENT, go);
+  }, []);
+
+  return (
+    <section className="hero">
+      <img
+        className="hero-art"
+        src="/img/orbit-2200.webp"
+        srcSet="/img/orbit-1100.webp 1100w, /img/orbit-2200.webp 2200w"
+        sizes="(max-width: 760px) 128vw, 980px"
+        width={2200}
+        height={1800}
+        alt="A dark planet with a gold orbit; one gold token leaves the orbit on a tangent"
+      />
+      <span key={launch} className={`hero-coin${launch ? " go" : ""}`} aria-hidden="true" />
+      <div className="hero-copy">
+        <span className="eyebrow pm">
+          {open ? `ISSUER WINDOW OPEN · CLOSES ${etLabel(w.closesAt, cal.kind === "weekly" ? cal.offset : undefined)}` : "T+0 · OUTSIDE THE REDEMPTION WINDOW"}
+        </span>
+        <h1 className="mi">Exit velocity for tokenized funds</h1>
+        <p className="lede">
+          A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then
+          waits for the window so you don’t have to.
+        </p>
+        <div className="cta-row">
+          <a href="#window" className="btn-accent">
+            Exit at NAV
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 13L13 3M6 3h7v7" stroke="currentColor" strokeWidth="1.8" fill="none" />
+            </svg>
+          </a>
+          <a href="#fuel" className="btn-link">
+            Lend USDC to the pool
+          </a>
+          <Link to="/docs" className="btn-link">
+            How it works
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

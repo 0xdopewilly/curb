@@ -46,6 +46,7 @@ net=(--network "$NETWORK")
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 ADMIN_ADDR="$(stellar keys address "$ADMIN")"
+START_LEDGER="$(curl -s https://horizon-testnet.stellar.org/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["history_latest_ledger"])')"
 ISSUER_ADDR="$(stellar keys address "$ISSUER")"
 
 step "Building contracts"
@@ -104,7 +105,8 @@ cat > "$OUT" <<JSON
   "feed": "$FEED",
   "desk": "$DESK",
   "pool": "$POOL",
-  "deployedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  "deployedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "startLedger": $START_LEDGER
 }
 JSON
 step "Done: $OUT"

@@ -1,0 +1,155 @@
+import { Asset, Operation } from "@stellar/stellar-sdk";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import { useToast } from "../components/Toasts";
+import { deployment, network } from "../config";
+import { explain } from "../lib/errors";
+import { clients, explorer, FUND, horizon, send, sendClassic, USDC, type Signer } from "../lib/stellar";
+import { useWallet } from "../lib/wallet";
+
+export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit" | "withdraw" | "crank";
+
+/** XLM a new lender swaps for test USDC on the Stellar DEX. */
+export const USDC_SWAP_XLM = 500;
+
+/**
+ * Every write the app makes, each with its own busy flag, a toast that links
+ * to the transaction, and a refresh of whatever it changed.
+ */
+export function useActions() {
+  const { signer, connect } = useWallet();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState<ActionKey | null>(null);
+
+  const run = useCallback(
+    async <T,>(
+      key: ActionKey,
+      work: (s: Signer) => Promise<{ hash: string; result: T }>,
+      done: (r: T) => string,
+      contract: "pool" | "desk" = "pool",
+    ): Promise<{ hash: string; result: T } | null> => {
+      let s = signer;
+      if (!s) {
+        await connect();
+        return null; // the signer arrives on the next render
+      }
+      setBusy(key);
+      try {
+        const out = await work(s);
+        toast({ text: done(out.result), href: out.hash ? explorer.tx(out.hash) : undefined });
+        void qc.invalidateQueries();
+        return out;
+      } catch (e) {
+        toast({ text: explain(e, contract), error: true });
+        return null;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [signer, connect, qc, toast],
+  );
+
+  const fundAccount = () =>
+    run(
+      "fund",
+      async (s) => {
+        const res = await fetch(`${network.friendbotUrl}/?addr=${encodeURIComponent(s.address)}`);
+        if (!res.ok) throw new Error("Friendbot did not fund the account. Try again in a minute.");
+        return { hash: "", result: null };
+      },
+      () => "Your testnet account is live with 10,000 test XLM.",
+    );
+
+  const addTrustlines = (missing: Asset[]) =>
+    run(
+      "trust",
+      async (s) => ({
+        hash: await sendClassic(s, missing.map((asset) => Operation.changeTrust({ asset }))),
+        result: null,
+      }),
+      () => `Your wallet now trusts ${missing.map((a) => a.code).join(" and ")}.`,
+    );
+
+  const claimShares = () =>
+    run(
+      "faucet",
+      async (s) => send(await clients(s).desk.faucet({ holder: s.address })),
+      () => "The transfer agent approved you and sent 1,000 demo fund shares.",
+      "desk",
+    );
+
+  const buyUsdc = () =>
+    run(
+      "usdc",
+      async (s) => {
+        const paths = await horizon
+          .strictSendPaths(Asset.native(), String(USDC_SWAP_XLM), [USDC])
+          .call();
+        const best = paths.records[0];
+        if (!best) throw new Error("The testnet DEX has no XLM to USDC route right now.");
+        const destMin = (Number(best.destination_amount) * 0.97).toFixed(7);
+        const hash = await sendClassic(s, [
+          Operation.pathPaymentStrictSend({
+            sendAsset: Asset.native(),
+            sendAmount: String(USDC_SWAP_XLM),
+            destination: s.address,
+            destAsset: USDC,
+            destMin,
+            path: best.path.map((p) =>
+              p.asset_type === "native" ? Asset.native() : new Asset(p.asset_code!, p.asset_issuer!),
+            ),
+          }),
+        ]);
+        return { hash, result: best.destination_amount };
+      },
+      (amount) => `Swapped ${USDC_SWAP_XLM} test XLM for about ${Number(amount).toFixed(2)} USDC on the Stellar DEX.`,
+    );
+
+  const exit = (shares: bigint, minOut: bigint) =>
+    run(
+      "exit",
+      async (s) => send(await clients(s).pool.exit({ holder: s.address, shares, min_out: minOut })),
+      () => "Escaped. USDC is in your wallet.",
+    );
+
+  const deposit = (assets: bigint, minShares: bigint) =>
+    run(
+      "deposit",
+      async (s) => send(await clients(s).pool.deposit({ lender: s.address, assets, min_shares: minShares })),
+      () => "You are fuelling the pool.",
+    );
+
+  const withdraw = (shares: bigint, minAssets: bigint) =>
+    run(
+      "withdraw",
+      async (s) => send(await clients(s).pool.withdraw({ lender: s.address, shares, min_assets: minAssets })),
+      () => "Withdrawn to your wallet.",
+    );
+
+  const crank = () =>
+    run(
+      "crank",
+      async (s) => send(await clients(s).pool.crank()),
+      (r) =>
+        r.settled > 0
+          ? `Splashdown: collected ${r.settled} ticket${r.settled > 1 ? "s" : ""} from the issuer desk.`
+          : r.submitted_ticket > 0n
+            ? `Re-entry: ticket #${r.submitted_ticket} handed to the issuer desk.`
+            : "Cranked. Nothing was due yet.",
+    );
+
+  return {
+    busy,
+    fundAccount,
+    addTrustlines,
+    claimShares,
+    buyUsdc,
+    exit,
+    deposit,
+    withdraw,
+    crank,
+    assets: { FUND, USDC },
+    fundCode: deployment.fund.code,
+  };
+}
