@@ -1,14 +1,14 @@
 {
-  "updated": "2026-12-14T23:36:08.365Z",
-  "runs": 1,
-  "passed": 1,
-  "cycles": 1,
-  "exits": 2,
-  "transactions": 10,
+  "updated": "2026-12-14T23:45:15.433Z",
+  "runs": 2,
+  "passed": 2,
+  "cycles": 2,
+  "exits": 4,
+  "transactions": 20,
   "medianMinutes": 8.6,
   "last": {
-    "started": "2026-12-14T23:26:58.202Z",
+    "started": "2026-12-14T23:36:59.294Z",
     "ok": true,
-    "actions": null
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/49421000451"
   }
 }
