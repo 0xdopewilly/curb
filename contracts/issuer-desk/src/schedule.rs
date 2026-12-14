@@ -46,7 +46,9 @@ impl Schedule {
                     && w.open_secs < w.close_secs
                     && i64::from(w.close_secs) <= DAY
             }
-            Schedule::Rapid(r) => r.period_secs > 0 && r.open_secs > 0 && r.open_secs <= r.period_secs,
+            Schedule::Rapid(r) => {
+                r.period_secs > 0 && r.open_secs > 0 && r.open_secs <= r.period_secs
+            }
         }
     }
 

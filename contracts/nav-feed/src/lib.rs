@@ -171,7 +171,9 @@ impl NavFeed {
 
     pub fn set_publisher(env: Env, publisher: Address) {
         Self::admin(env.clone()).require_auth();
-        env.storage().instance().set(&DataKey::Publisher, &publisher);
+        env.storage()
+            .instance()
+            .set(&DataKey::Publisher, &publisher);
         extend_instance(&env);
     }
 
@@ -264,17 +266,11 @@ impl PriceFeed for NavFeed {
 }
 
 fn count(env: &Env) -> u32 {
-    env.storage()
-        .instance()
-        .get(&DataKey::Count)
-        .unwrap_or(0)
+    env.storage().instance().get(&DataKey::Count).unwrap_or(0)
 }
 
 fn max_step_bps(env: &Env) -> u32 {
-    env.storage()
-        .instance()
-        .get(&DataKey::MaxStepBps)
-        .unwrap()
+    env.storage().instance().get(&DataKey::MaxStepBps).unwrap()
 }
 
 fn fund_asset(env: &Env) -> Asset {

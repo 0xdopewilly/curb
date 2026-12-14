@@ -1,0 +1,23 @@
+[package]
+name = "curb-pool"
+description = "Curb: a USDC pool that buys tokenized fund shares at NAV, any hour, and redeems them at the next window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+stellar-tokens = { workspace = true }
+curb-interfaces = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+curb-nav-feed = { workspace = true }
+curb-issuer-desk = { workspace = true }
+proptest = { workspace = true }
