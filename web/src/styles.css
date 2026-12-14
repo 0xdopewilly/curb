@@ -117,7 +117,9 @@ button {
 .stars {
   position: relative;
   min-height: 100vh;
+  /* clip, not hidden: hidden makes a scroll container, and the docs contents could not stick. */
   overflow: hidden;
+  overflow: clip;
   background-image: radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.7), transparent 60%),
     radial-gradient(1px 1px at 33% 72%, rgba(255, 255, 255, 0.5), transparent 60%),
     radial-gradient(1.5px 1.5px at 58% 12%, rgba(255, 255, 255, 0.8), transparent 60%),
@@ -1144,22 +1146,21 @@ button {
 /* The giant wordmark, as the user drew it on the board. */
 .wordmark {
   font-family: "Host Grotesk", "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(120px, 21vw, 300px);
   color: var(--wordmark);
   border-top: 1px solid var(--wordmark-line);
   overflow: hidden;
-  padding: 20px 0 0;
+  /* The band as drawn: 362px tall at full size, so the letters sit whole inside it. */
+  height: calc(20px + 1.14em);
+  padding: 20px 40px 0;
+  box-sizing: border-box;
   user-select: none;
 }
 .wordmark div {
   font-weight: 700;
-  font-size: clamp(120px, 21vw, 300px);
   line-height: 0.78;
   letter-spacing: -0.06em;
   white-space: nowrap;
-}
-.wordmark:hover div {
-  color: color-mix(in srgb, var(--wordmark) 70%, var(--accent));
-  text-shadow: 0 0 60px var(--glow-accent);
 }
 
 /* ------------------------------------------------------------------ toast */
@@ -1512,6 +1513,15 @@ html.vt-theme *::after {
 .seg.ind-ready > .on {
   background: transparent;
   border-color: transparent;
+}
+/* The docs contents stay put while you read (sticky beats .seg's relative). */
+.toc.seg {
+  position: sticky;
+}
+@media (max-width: 900px) {
+  .toc.seg {
+    position: relative;
+  }
 }
 .toc.seg::before {
   border-radius: 10px;
@@ -1912,7 +1922,7 @@ html.vt-theme *::after {
 /* --- the wordmark rises from the bottom edge when you reach it; at rest it is exactly as drawn */
 .wordmark div {
   transform: translateY(46%);
-  transition: color 1.2s ease, text-shadow 1.2s ease, transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .wordmark.in div {
   transform: none;
