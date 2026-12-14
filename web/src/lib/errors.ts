@@ -32,8 +32,12 @@ export function explain(err: unknown, contract: "pool" | "desk" = "pool"): strin
     if (code === 13) return "Your wallet is not approved to hold the fund token yet.";
     return `The contract refused (error ${code}).`;
   }
+  if (/account not found|op_no_source_account|tx_no_source_account/i.test(text))
+    return "Your testnet account is not active yet. Activate it in the flight plan first.";
   if (/trustline|op_no_trust/i.test(text)) return "Your wallet needs a trustline for that asset first.";
   if (/underfunded|insufficient/i.test(text)) return "Not enough balance in your wallet.";
+  if (/failed to fetch|fetch failed|load failed|err_network/i.test(text))
+    return "The connection to Stellar dropped. Check your network and try again.";
   if (/timeout|network/i.test(text)) return "The network did not answer in time. Try again.";
   return text.length > 160 ? `${text.slice(0, 157)}…` : text;
 }

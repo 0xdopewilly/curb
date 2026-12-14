@@ -48,17 +48,59 @@ export interface Sent<T> {
 }
 
 /** Signs and submits a simulated contract call, waiting for the ledger. */
-export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
-  const sent = await tx.signAndSend();
-  const hash = sent.sendTransactionResponse?.hash ?? "";
-  return { hash, result: sent.result };
+const NETWORK_ERROR = /failed to fetch|fetch failed|network ?error|err_network|load failed|socket|ECONN|timed? ?out/i;
+
+/** True when a call failed on the wire, not because the network refused it. */
+export const isNetworkError = (e: unknown) => NETWORK_ERROR.test(e instanceof Error ? e.message : String(e));
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Polls the RPC for a transaction by hash, riding out a flaky connection. */
+async function findOnChain(hash: string, ms: number) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    try {
+      const r = await server.getTransaction(hash);
+      if (r.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return r;
+    } catch {
+      /* the connection is still settling: keep asking */
+    }
+    await pause(2_000);
+  }
+  return null;
 }
 
-/** Builds, signs and submits a classic transaction. */
-export async function sendClassic(
-  signer: Signer,
-  ops: xdr.Operation[],
-): Promise<string> {
+/**
+ * Signs and submits a contract call. If the connection drops after signing,
+ * the transaction may still land: look it up by hash (resubmitting the same
+ * signed envelope once, which can only land once) before calling it a failure.
+ */
+export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
+  try {
+    const sent = await tx.signAndSend();
+    const hash = sent.sendTransactionResponse?.hash ?? "";
+    return { hash, result: sent.result };
+  } catch (e) {
+    const signed = tx.signed;
+    if (!signed || !isNetworkError(e)) throw e;
+    const hash = hex(signed.hash());
+    let found = await findOnChain(hash, 8_000);
+    if (!found) {
+      await server.sendTransaction(signed).catch(() => undefined);
+      found = await findOnChain(hash, 45_000);
+    }
+    if (found?.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+      const value = found.returnValue;
+      return { hash, result: (value ? tx.options.parseResultXdr(value) : undefined) as T };
+    }
+    if (found?.status === rpc.Api.GetTransactionStatus.FAILED) throw new Error("The transaction failed on-chain.");
+    throw e;
+  }
+}
+
+/** Builds, signs and submits a classic transaction, with the same recovery as {@link send}. */
+export async function sendClassic(signer: Signer, ops: xdr.Operation[]): Promise<string> {
   const account = await horizon.loadAccount(signer.address);
   const builder = new TransactionBuilder(account, {
     fee: "10000",
@@ -70,10 +112,18 @@ export async function sendClassic(
     networkPassphrase: network.passphrase,
     address: signer.address,
   });
-  const res = await horizon.submitTransaction(
-    TransactionBuilder.fromXDR(signedTxXdr, network.passphrase),
-  );
-  return res.hash;
+  const signed = TransactionBuilder.fromXDR(signedTxXdr, network.passphrase);
+  const hash = hex(signed.hash());
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return (await horizon.submitTransaction(signed)).hash;
+    } catch (e) {
+      if (!isNetworkError(e) || attempt >= 2) throw e;
+      const found = await findOnChain(hash, 8_000);
+      if (found?.status === rpc.Api.GetTransactionStatus.SUCCESS) return hash;
+      if (found?.status === rpc.Api.GetTransactionStatus.FAILED) throw new Error("The transaction failed on-chain.");
+    }
+  }
 }
 
 export const explorer = {

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "bindings": "node scripts/bindings.mjs"
+    "bindings": "node scripts/bindings.mjs",
+    "e2e": "node e2e/flight.mjs"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
@@ -28,6 +29,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "puppeteer-core": "26.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.3"
   }

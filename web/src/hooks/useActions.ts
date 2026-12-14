@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useToast } from "../components/Toasts";
 import { deployment, network } from "../config";
 import { explain } from "../lib/errors";
-import { clients, explorer, FUND, horizon, send, sendClassic, USDC, type Signer } from "../lib/stellar";
+import { clients, explorer, FUND, horizon, isNetworkError, send, sendClassic, USDC, type Signer } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 
 export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit" | "withdraw" | "crank";
@@ -54,9 +54,21 @@ export function useActions() {
     run(
       "fund",
       async (s) => {
-        const res = await fetch(`${network.friendbotUrl}/?addr=${encodeURIComponent(s.address)}`);
-        if (!res.ok) throw new Error("Friendbot did not fund the account. Try again in a minute.");
-        return { hash: "", result: null };
+        const exists = () =>
+          horizon.loadAccount(s.address).then(
+            () => true,
+            () => false,
+          );
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(`${network.friendbotUrl}/?addr=${encodeURIComponent(s.address)}`);
+            if (res.ok || (await exists())) return { hash: "", result: null };
+          } catch (e) {
+            if (!isNetworkError(e)) throw e;
+            if (await exists()) return { hash: "", result: null };
+          }
+        }
+        throw new Error("Friendbot did not fund the account. Try again in a minute.");
       },
       () => "Your testnet account is live with 10,000 test XLM.",
     );

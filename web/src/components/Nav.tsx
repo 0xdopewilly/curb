@@ -83,7 +83,7 @@ export function Nav() {
 }
 
 function WalletButton() {
-  const { address, connect, disconnect } = useWallet();
+  const { address, kind, connect, disconnect } = useWallet();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const toast = useToast();
@@ -119,7 +119,7 @@ function WalletButton() {
         <div className="menu" role="menu">
           <div className="menu-head">
             <span className="pm muted" style={{ fontSize: 11, letterSpacing: "0.06em" }}>
-              CONNECTED · TESTNET
+              {kind === "burner" ? "TEST WALLET IN THIS BROWSER · TESTNET" : "CONNECTED · TESTNET"}
             </span>
             <span className="pm" style={{ fontSize: 13, wordBreak: "break-all" }}>
               {address}

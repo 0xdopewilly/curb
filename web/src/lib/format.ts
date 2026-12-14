@@ -45,7 +45,8 @@ export function duration(secs: number): string {
   const m = Math.floor((s % 3_600) / 60);
   if (d > 0) return `${d}d ${h}h`;
   if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-  return `${m}m ${String(s % 60).padStart(2, "0")}s`;
+  if (m > 0) return `${m}m ${String(s % 60).padStart(2, "0")}s`;
+  return `${s}s`;
 }
 
 export function clock(secs: number): string {

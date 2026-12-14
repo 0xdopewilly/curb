@@ -1138,6 +1138,94 @@ button {
 
 /* ------------------------------------------------------------------ toast */
 
+/* ---------------------------------------------------------------- wallet chooser */
+.chooser-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 4, 8, 0.62);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: fade-in 0.18s ease-out;
+}
+.chooser {
+  width: min(460px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-radius: 24px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55);
+  animation: rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chooser-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.chooser-head .icon-btn {
+  width: 34px;
+  height: 34px;
+  color: var(--ink-2);
+}
+.chooser-opt {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--line-2);
+  background: var(--field);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.2s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chooser-opt:hover,
+.chooser-opt:focus-visible {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  outline: none;
+}
+.chooser-opt .t {
+  font-weight: 600;
+  font-size: 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.chooser-opt .d {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chooser-opt .tag {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--lilac);
+  border: 1px solid var(--lilac);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-weight: 500;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+
 .toasts {
   position: fixed;
   right: 20px;
