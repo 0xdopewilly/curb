@@ -146,7 +146,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           walked out. A fund share has one honest price a day, its NAV, and Curb reads only that, through a SEP‑40
           feed.
         </p>
-        <table>
+        <table className="guard-table">
           <thead>
             <tr>
               <th>CHECK</th>

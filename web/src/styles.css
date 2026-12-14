@@ -1387,6 +1387,38 @@ button {
   font-size: 12px;
   letter-spacing: 0.06em;
 }
+/* Phones: each row stacks, label on top, so names like InsufficientLiquidity never split. */
+@media (max-width: 560px) {
+  .prose table,
+  .prose tbody,
+  .prose tr,
+  .prose td {
+    display: block;
+  }
+  .prose thead {
+    display: none;
+  }
+  .prose tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .prose td {
+    padding: 0;
+    border: 0;
+  }
+  .prose td + td {
+    margin-top: 6px;
+  }
+  .prose td:first-child:not(:has(code)) {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .guard-table td:nth-child(3)::before {
+    content: "Checked in: ";
+    color: var(--muted);
+  }
+}
 .callout {
   border: 1px solid var(--lilac);
   border-radius: 16px;
@@ -1932,7 +1964,8 @@ html.vt-theme *::after {
 
 @media (max-width: 900px) {
   .docs {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a long code line must scroll inside its block, not widen the page. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .toc {
     position: static;
