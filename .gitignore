@@ -1,0 +1,22 @@
+# Rust / Soroban
+target/
+**/test_snapshots/
+*.wasm.optimized
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+.stellar/
+*.key
+.vercel
+
+# OS / editor
+.DS_Store
+*:Zone.Identifier
+*.log
