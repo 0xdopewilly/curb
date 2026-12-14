@@ -32,5 +32,8 @@
     "puppeteer-core": "26.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.3"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
