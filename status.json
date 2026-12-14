@@ -1,0 +1,14 @@
+{
+  "updated": "2026-12-14T23:36:08.365Z",
+  "runs": 1,
+  "passed": 1,
+  "cycles": 1,
+  "exits": 2,
+  "transactions": 10,
+  "medianMinutes": 8.6,
+  "last": {
+    "started": "2026-12-14T23:26:58.202Z",
+    "ok": true,
+    "actions": null
+  }
+}
