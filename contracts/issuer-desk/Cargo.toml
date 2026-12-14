@@ -1,0 +1,20 @@
+[package]
+name = "curb-issuer-desk"
+description = "DEMO stand-in for a tokenized fund's transfer agent: redemption windows, T+1 settlement, allowlist"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+curb-interfaces = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+curb-nav-feed = { workspace = true }
