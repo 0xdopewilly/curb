@@ -11,7 +11,7 @@ Notes for anyone, human or agent, building, testing or reviewing Curb.
   - `pool/` the Curb pool: `exit`, `deposit`, `withdraw`, `crank`, `preflight`, `quote`, `state`
 - `web/` Vite + React + TypeScript app. Contract clients in `web/src/contracts/` are generated from the wasm (`npm run bindings`).
 - `scripts/` `deploy.sh`, `seed.sh`, `publish-nav.sh`, `keeper.sh`, `heartbeat-watch.sh`, `verify-deployed.sh` (bash + stellar-cli)
-- `docs/SECURITY.md` risks, what stops each one and the test that proves it; costs on mainnet's limits
+- `docs/SECURITY.md` risks, what stops each one and the test that proves it; costs on mainnet's limits; mutation testing
 - `deployments/` live testnet addresses; the app reads these at build time
 
 ## Commands
@@ -22,7 +22,9 @@ cargo test                          # all contract tests (about 40 s; property t
 CURB_REQUIRE_WASM=1 cargo test      # as CI: fail instead of skipping when the Wasm is missing
 cargo test -p curb-pool costs -- --nocapture   # cost table against mainnet's per-transaction limits
 scripts/verify-deployed.sh          # every contract in deployments/ is byte for byte this build
-cargo mutants -f contracts/pool/src/lib.rs     # mutation testing (cargo install cargo-mutants)
+cargo mutants -j 1 -f contracts/pool/src/pricing.rs   # mutation testing locally (heavy: one job only on small machines)
+# the full run is .github/workflows/mutants.yml (Actions → mutants → Run workflow); a miss fails it
+# unless it is explained in .github/mutants-equivalent.txt
 cargo clippy --all-targets          # must stay clean
 cargo fmt --check
 

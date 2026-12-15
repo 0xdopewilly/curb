@@ -1,0 +1,14 @@
+# Mutants that cannot change what the contracts do, each with the reason.
+# The mutants workflow still runs them. It lists them as equivalent instead of
+# failing, and fails on any other miss. Lines must match the mutant exactly,
+# including line and column, so a new miss nearby is never excused.
+
+# crank asks the desk to pay only tickets that are unclaimed and settled.
+# With || it would also ask for unsettled ones; the desk's own claim refuses
+# those, so try_claim fails and the ticket stays open, as before.
+contracts/pool/src/lib.rs:444:45: replace && with || in CurbPool::crank
+
+# crank hands shares to the desk only when it holds some. With >= it would
+# also ask with zero shares; the desk refuses a non-positive request
+# (rejects_non_positive_requests), so nothing changes.
+contracts/pool/src/lib.rs:459:17: replace > with >= in CurbPool::crank

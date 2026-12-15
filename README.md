@@ -48,7 +48,7 @@ Built for **Stellar Hacks: Full Orbit**.
 | **Working product** (30) | The [live app](https://curb-exit.vercel.app), with a built‑in test wallet so no extension is needed. The [hourly proof log](https://github.com/0xdopewilly/curb/tree/proof): a headless browser uses the live app every hour and records every transaction. A [keeper](.github/workflows/keeper.yml) keeps both deployments running every 10 minutes. |
 | **Innovation** (25) | Pricing from a SEP‑40 NAV feed, never a DEX. A pre‑flight guard inside the contract. A permissionless crank that hands shares to the issuer and collects settlement. A pool share whose value counts shares in orbit and USDC owed on tickets. See [How it works](#how-it-works). |
 | **Market fit** (25) | $4.92B of real‑world assets already live on Stellar, and the funds among them redeem on business days, by hand, or from a thin DEX. Instant exits at NAV are proven on other chains (Circle for BUIDL, Superstate, Upshift). Stellar's own $10.97M YieldBlox loss came from pricing a tokenized Treasury off a thin DEX. See [The market](#the-market). |
-| **Code quality** (20) | 58 contract tests, including property tests over random sequences and a model of the NAV guard. Every privileged call is tried with a stranger's key. Costs measured on the real Wasm against mainnet's limits. The six live contracts are byte for byte this repo's build, checked in CI. 4,177 shared vectors pin the app's TypeScript maths to the contracts. See [Tests](#tests), [risks](docs/SECURITY.md) and [`AGENTS.md`](AGENTS.md). |
+| **Code quality** (20) | 67 contract tests, including property tests over random sequences and a model of the NAV guard. Every privileged call is tried with a stranger's key. Mutation testing scores 99.5%: of 416 deliberate bugs, the tests catch all but 2, and those 2 cannot change behaviour. Costs measured on the real Wasm against mainnet's limits. The six live contracts are byte for byte this repo's build, checked in CI. 4,177 shared vectors pin the app's TypeScript maths to the contracts. See [Tests](#tests), [risks](docs/SECURITY.md) and [`AGENTS.md`](AGENTS.md). |
 
 ## Try it in two minutes
 
@@ -264,10 +264,11 @@ A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppel
 
 | Layer | What runs | Where |
 |---|---|---|
-| Contracts | 58 tests: pool 36, issuer desk 12, NAV feed 8, shared types 2. | `cargo test` |
+| Contracts | 67 tests: pool 43, issuer desk 12, NAV feed 10, shared types 2. Every limit is tested at its exact value and one step past it. | `cargo test` |
 | Property tests | Random sequences of deposits, exits, withdrawals, donations, NAV prints and cranks. They check that the share price never falls except when the fund's NAV does, that the balance sheet always adds up and matches what the desk owes, that no exit pays more than the shares' NAV value, that a wind‑down lets every lender out, and that lenders lose at most rounding dust. The NAV guard is checked against a three‑line model of its rule over random print histories, and the first‑deposit donation attack never pays the donor. | [`invariants.rs`](contracts/pool/src/test/invariants.rs), [`hardening.rs`](contracts/pool/src/test/hardening.rs) |
 | Who signs what | Records who signed every call, then tries every privileged call on the pool, the feed and the desk with a stranger's key (refused) and the right key (accepted), including real upgrades. | [`hardening.rs`](contracts/pool/src/test/hardening.rs), [`costs.rs`](contracts/pool/src/test/costs.rs) |
 | Costs | Every call on the built Wasm against mainnet's per‑transaction limits. The worst case, a crank that settles 16 tickets and opens one, uses 6.7% of the instruction limit and 61.6% of the event limit. | [`costs.rs`](contracts/pool/src/test/costs.rs), [table](docs/SECURITY.md#costs-on-mainnets-limits) |
+| Mutation testing | cargo-mutants makes 461 small wrong edits to the contracts, one at a time, and runs every test. 99.5% of the 416 that compile are caught. The first run found 22 real gaps (untested limits and storage lifetimes), now closed; the 2 left cannot change behaviour and are explained. | [`mutants.yml`](.github/workflows/mutants.yml), [results](docs/SECURITY.md#mutation-testing) |
 | Deployed = built | Fetches the six live contracts from testnet and matches their SHA‑256 to this repo's build. The compiler is pinned so the build reproduces. | [`scripts/verify-deployed.sh`](scripts/verify-deployed.sh) |
 | Shared vectors | The pool's tests write and check 553 pricing vectors, the desk's tests 3,624 calendar vectors. `npm test` runs the app's TypeScript ports over the same files, so a port that drifts by one unit, or one second, fails CI. | [`contracts/pool/testdata/`](contracts/pool/testdata), [`contracts/issuer-desk/testdata/`](contracts/issuer-desk/testdata), [`web/test/`](web/test) |
 | End to end | A first‑time visitor's whole flow in a real browser against the live contracts: activate, trustline, DEX swap, lend, trustline, demo shares, exit, withdraw. | [`web/e2e/flight.mjs`](web/e2e/flight.mjs) |
@@ -326,8 +327,8 @@ web/
   test/         the shared-vector tests
 scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh, verify-deployed.sh
 deployments/    live contract addresses
-docs/           SECURITY.md (risks, costs, deployed = built), screens
-.github/        ci.yml, heartbeat.yml (the clock), keeper.yml (every 10 min), proof.yml (hourly)
+docs/           SECURITY.md (risks, costs, mutation testing, deployed = built), screens
+.github/        ci.yml, heartbeat.yml (the clock), keeper.yml (every 10 min), proof.yml (hourly), mutants.yml
 ```
 
 - soroban-sdk 28, OpenZeppelin `stellar-tokens` 0.8 for the pool share, `overflow-checks` on in release.

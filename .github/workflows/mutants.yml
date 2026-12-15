@@ -3,8 +3,9 @@ name: mutants
 # Mutation testing. cargo-mutants makes one small wrong edit to the contracts
 # at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a
 # default) and runs every test. A mutant that no test notices is a gap in the
-# tests. Split over six runners; the summary job lists every mutant no test
-# caught. Run by hand: Actions → mutants → Run workflow.
+# tests. Split over six runners; the summary job fails on any miss that is not
+# explained in .github/mutants-equivalent.txt. Run by hand: Actions → mutants
+# → Run workflow.
 
 on:
   workflow_dispatch:
@@ -52,6 +53,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
       - uses: actions/download-artifact@v4
         with:
           pattern: mutants-*
@@ -59,21 +63,33 @@ jobs:
       - name: Summary
         run: |
           count() { cat shards/*/"$1".txt 2>/dev/null | grep -c . || true; }
-          caught=$(count caught); missed=$(count missed); timeout=$(count timeout); unviable=$(count unviable)
-          tested=$((caught + missed + timeout))
+          caught=$(count caught); timeout=$(count timeout); unviable=$(count unviable)
+          cat shards/*/missed.txt 2>/dev/null | sort > missed.txt || true
+          grep -v -e '^#' -e '^$' .github/mutants-equivalent.txt | sort > known.txt
+          comm -12 missed.txt known.txt > equivalent.txt
+          comm -23 missed.txt known.txt > unexplained.txt
+          equivalent=$(grep -c . equivalent.txt || true); missed=$(grep -c . unexplained.txt || true)
+          tested=$((caught + timeout + equivalent + missed))
           {
             echo "## Mutation testing"
             echo
-            echo "| Caught | Missed | Timed out | Did not compile | Score |"
-            echo "|---:|---:|---:|---:|---:|"
-            echo "| $caught | $missed | $timeout | $unviable | $(( tested > 0 ? 100 * (caught + timeout) / tested : 0 ))% |"
+            echo "| Caught | Hung the tests | Equivalent | Missed | Did not compile | Score |"
+            echo "|---:|---:|---:|---:|---:|---:|"
+            score=$(awk -v c=$((caught + timeout)) -v t=$tested 'BEGIN { printf "%.1f", t ? 100 * c / t : 0 }')
+            echo "| $caught | $timeout | $equivalent | $missed | $unviable | $score% |"
             echo
-            echo "Score = (caught + timed out) / mutants that compiled. A timeout counts as caught: the mutant hung the tests."
+            echo "Score = (caught + hung) / mutants that compiled. A mutant that hangs the tests counts as caught. Equivalent mutants cannot change behaviour; each is explained in [.github/mutants-equivalent.txt](https://github.com/${{ github.repository }}/blob/main/.github/mutants-equivalent.txt)."
+            if [ "$equivalent" -gt 0 ]; then
+              echo
+              echo "### Equivalent"
+              echo
+              sed 's/^/- `/; s/$/`/' equivalent.txt
+            fi
             if [ "$missed" -gt 0 ]; then
               echo
               echo "### Missed"
               echo
-              cat shards/*/missed.txt | sed 's/^/- `/; s/$/`/'
+              sed 's/^/- `/; s/$/`/' unexplained.txt
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$missed" -eq 0 ]

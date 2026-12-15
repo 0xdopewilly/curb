@@ -62,6 +62,23 @@ The Rust compiler is pinned ([`rust-toolchain.toml`](../rust-toolchain.toml)), s
 | NAV feed | `e22df8a877ecf5459dabd01c14a4b2d7034a03d33c7b178713505e202a1b753d` |
 | Issuer desk | `f3b337c65e63b325d20378c07b7ad2d878f38c8293d95d8e41444fafcc8ca2f3` |
 
+## Mutation testing
+
+[`mutants.yml`](../.github/workflows/mutants.yml) runs [cargo-mutants](https://mutants.rs) over all four contract crates. It makes one small wrong edit at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a default value) and runs every test. A mutant that no test notices is a gap in the tests.
+
+| Run | Caught | Hung the tests | Missed | Score |
+|---|---:|---:|---:|---:|
+| [First run](https://github.com/0xdopewilly/curb/actions/runs/49593367991) | 339 | 53 | 24 | 94.2% |
+| [After closing the gaps](https://github.com/0xdopewilly/curb/actions/runs/49598526479) | 368 | 46 | 2 | 99.5% |
+
+Score = (caught + hung) / the 416 mutants that compiled. A mutant that hangs the tests counts as caught. A further 45 did not compile.
+
+What the first run's 24 misses were, and what changed:
+
+- **21 were limits never tested at their exact value**: the guard's 26 hours and 50 bps, the fee and guard bounds, both slippage limits, an exit that takes the last free USDC, deposits on a stale NAV with no shares held, the 16‑ticket cap, and the feed's step ceiling. Each now has a test at the limit and one step past it ([`hardening.rs`](../contracts/pool/src/test/hardening.rs), [nav‑feed `test.rs`](../contracts/nav-feed/src/test.rs)).
+- **1 was the feed's 60‑day storage lifetime**, now pinned by `the_feed_keeps_itself_alive_for_sixty_days`. An earlier local run had found the same gap in the pool (`the_pool_keeps_itself_alive_for_sixty_days`).
+- **2 are equivalent**, and they are the only ones left: they cannot change what the contracts do, because the desk re‑checks the same condition. One lets the crank ask the desk to pay an unsettled ticket, the other lets it ask with zero shares; the desk refuses both. Each is explained in [`.github/mutants-equivalent.txt`](../.github/mutants-equivalent.txt). The workflow still runs them, and fails on any other miss.
+
 ## Not covered
 
 - No audit.
