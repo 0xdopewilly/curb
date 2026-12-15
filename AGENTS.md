@@ -34,6 +34,7 @@ node e2e/proof-report.mjs <dir>                       # runs.jsonl -> README.md 
 
 ## Scheduled jobs
 
+- `.github/workflows/heartbeat.yml` is the clock: GitHub's cron dropped most runs, so it holds one runner, dispatches the two jobs below on time, and hands over to its successor every ~5h40m. Cancel the running heartbeat to stop the chain. A local cron restarts it if nothing is queued.
 - `.github/workflows/keeper.yml` every 10 minutes: `scripts/keeper.sh` (NAV when due, crank when there is work). Uses the `CURB_KEEPER_SECRET` testnet key.
 - `.github/workflows/proof.yml` hourly: the proof run against production, logged to the `proof` branch. No secrets. Pushes only to `proof`.
 

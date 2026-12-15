@@ -3,7 +3,8 @@ name: keeper
 # Keeps the live testnet demo running: publishes the day's NAV when it is due
 # and cranks the queue when there is work (scripts/keeper.sh). The key is
 # curb-keeper's, a testnet account that can only publish the demo NAV; the
-# crank itself is permissionless.
+# crank itself is permissionless. heartbeat.yml dispatches it every 10 minutes;
+# the cron below is a fallback.
 
 on:
   schedule:

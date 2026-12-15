@@ -70,7 +70,7 @@ The **Fund hours** clock, the default, is the same app on a desk that keeps US f
 
 ### Every hour, a fresh visitor uses the live app
 
-A scheduled job, [`.github/workflows/proof.yml`](.github/workflows/proof.yml), runs every hour. It opens https://curb-exit.vercel.app in a headless browser as a brand‑new visitor and:
+A job, [`.github/workflows/proof.yml`](.github/workflows/proof.yml), runs every hour from :23 UTC. It opens https://curb-exit.vercel.app in a headless browser as a brand‑new visitor and:
 
 1. makes a fresh wallet and activates it with Friendbot;
 2. on the **10‑min demo** clock, adds trustlines, gets demo shares and **exits 10 shares at NAV**;
@@ -106,6 +106,7 @@ Fund hours:
 | Lender B deposits 15,000 USDC | [`9c52d67e…`](https://stellar.expert/explorer/testnet/tx/9c52d67e4f49a7df9972a9c02aec07f6aa913ecc903cb15042c2df1dfd8f752b) |
 | A holder exits 400 TBILL‑D for 416.34 USDC (Monday, window open) | [`1cece4a0…`](https://stellar.expert/explorer/testnet/tx/1cece4a064155b1ad42c18c90c3ece319b524b0f8f07f47d043e584e5cf78709) |
 | A wallet with no special rights cranks: ticket #1, 400 shares struck at NAV 1.041279, settles Tuesday 09:00 New York | [`1a30d83a…`](https://stellar.expert/explorer/testnet/tx/1a30d83af0bec8aaf0656f08ee175e8805aa135908006e12157813bd9cde8b09) |
+| Tuesday, after settlement: the keeper collects 416.51 USDC for ticket #1, and lenders keep the 0.17 USDC fee | [`8cc11115…`](https://stellar.expert/explorer/testnet/tx/8cc111152638e86d352456a4dfcc0c59b717186e270c3eba8dc7f68a5993f780) |
 
 10‑min demo:
 
@@ -206,6 +207,8 @@ Curb never reads a DEX price. Every exit runs a pre‑flight inside the contract
 
 [`scripts/keeper.sh`](scripts/keeper.sh) cranks when there is work and publishes the day's NAV from a key that can do nothing else. A GitHub Actions workflow runs it every 10 minutes ([`keeper.yml`](.github/workflows/keeper.yml)), with a cron on our machine as a backup.
 
+GitHub's own cron turned out to drop most runs on this repo: the keeper, set to every 10 minutes, ran once in its first 19 hours. So a small job, [`heartbeat.yml`](.github/workflows/heartbeat.yml), keeps time instead. It wakes once a minute and dispatches `keeper.yml` every 10 minutes and `proof.yml` once an hour, then hands over to its successor before GitHub's 6‑hour job limit. Every dispatched run keeps its own public log.
+
 ### Lenders
 
 A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppelin's Stellar library) at `total assets / supply`. Total assets are free USDC, plus held fund shares at NAV, plus USDC the desk owes on open tickets. Only free USDC can be withdrawn; cash tied up in fund shares comes back at settlement. A lender's risks are the fund's NAV falling while shares are held, and the issuer failing to pay a ticket. The fee is the price of both.
@@ -277,9 +280,9 @@ web/
   src/lib/      pricing.ts and calendar.ts (ports of the contracts), Stellar clients, wallets
   e2e/          flight.mjs (browser), cycle.mjs (on-chain follow-through), proof-report.mjs
   test/         the shared-vector tests
-scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh
+scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh
 deployments/    live contract addresses
-.github/        ci.yml, keeper.yml (every 10 min), proof.yml (hourly)
+.github/        ci.yml, heartbeat.yml (the clock), keeper.yml (every 10 min), proof.yml (hourly)
 ```
 
 - soroban-sdk 28, OpenZeppelin `stellar-tokens` 0.8 for the pool share, `overflow-checks` on in release.
@@ -309,7 +312,7 @@ Done:
 - Contracts on testnet with real USDC and two live deployments.
 - Full exit, hand‑off and settlement cycles on‑chain, proved every hour.
 - Web app with its own pages for Exit, Lend and Queue, a test wallet and Stellar Wallets Kit.
-- Keeper every 10 minutes and the hourly proof run, both on GitHub Actions.
+- Keeper every 10 minutes and the hourly proof run, both on GitHub Actions, kept on time by a heartbeat job.
 
 Next:
 - Port to Stellar mainnet with tiny balances, behind the same declared mock fund.
@@ -317,7 +320,7 @@ Next:
 
 Known limits, stated plainly:
 - The admin is one key. A production pool would put it behind a multisig and a timelock.
-- The keeper is a scheduled GitHub Actions job, plus a backup cron. If both stop for more than 26 hours, the guard halts exits until the next NAV print, which is the guard doing its job.
+- The keeper runs on GitHub Actions, plus a backup cron. If both stop for more than 26 hours, the guard halts exits until the next NAV print, which is the guard doing its job.
 - A real fund would publish NAV from its administrator. Here our script stands in for it.
 
 ## License

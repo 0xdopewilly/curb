@@ -1,0 +1,61 @@
+name: heartbeat
+
+# The clock for the scheduled jobs. GitHub's own cron drops most runs on this
+# repo (keeper.yml, set to every 10 minutes, ran once in 19 hours on Dec 14-15,
+# and proof.yml's hourly cron never fired), so this job keeps time instead.
+#
+# It holds one runner, wakes once a minute and dispatches the real jobs:
+#   keeper.yml  at :01, :11, :21 ... (every 10 minutes)
+#   proof.yml   once an hour from :23, unless a proof run already started that hour
+# Each dispatched run has its own public log. Near the 6-hour job limit it
+# dispatches its successor and exits; the cron below and a backup cron on our
+# machine restart the chain if it ever breaks.
+#
+# No secrets: GITHUB_TOKEN may dispatch workflow_dispatch runs. To stop the
+# chain, cancel the running heartbeat (a cancelled run does not hand over).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 */6 * * *"
+
+concurrency:
+  group: heartbeat
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Keep time
+        run: |
+          stamp() { date -u +%FT%TZ; }
+          fire() {
+            if gh workflow run "$1" --ref main; then echo "$(stamp)  dispatched $1"
+            else echo "$(stamp)  could not dispatch $1; next beat tries again"; return 1; fi
+          }
+          proof_due() {
+            # true unless a proof run was already created this hour
+            last=$(gh run list --workflow proof.yml -L 1 --json createdAt -q '.[0].createdAt' 2>/dev/null) || return 1
+            [ "${last:0:13}" != "$(date -u +%FT%H)" ]
+          }
+          fired=""
+          end=$(( $(date +%s) + 340 * 60 ))
+          echo "$(stamp)  heartbeat up; hands over at $(date -u -d "@$end" +%TZ)"
+          while [ "$(date +%s)" -lt "$end" ]; do
+            m=$((10#$(date -u +%M)))
+            if [ $((m % 10)) -eq 1 ]; then fire keeper.yml || true; fi
+            hour=$(date -u +%FT%H)
+            if [ "$m" -ge 23 ] && [ "$fired" != "$hour" ] && proof_due; then fire proof.yml && fired=$hour || true; fi
+            sleep $(( 60 - 10#$(date -u +%S) ))
+          done
+      - name: Hand over
+        if: ${{ !cancelled() }}
+        run: gh workflow run heartbeat.yml --ref main && echo "next heartbeat dispatched"

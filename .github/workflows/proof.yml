@@ -1,6 +1,7 @@
 name: proof
 
-# Hourly on-chain proof against the live app and contracts.
+# Hourly on-chain proof against the live app and contracts. heartbeat.yml
+# dispatches it once an hour from :23 (GitHub's own cron dropped the runs).
 #
 #   1. web/e2e/flight.mjs (FLOW=proof): a headless browser uses the live app as a
 #      brand-new visitor. Exits at NAV on both clocks, lends, withdraws.
@@ -13,8 +14,6 @@ name: proof
 # crank is permissionless. The job pushes only to the `proof` branch.
 
 on:
-  schedule:
-    - cron: "23 * * * *"
   workflow_dispatch:
 
 concurrency:
