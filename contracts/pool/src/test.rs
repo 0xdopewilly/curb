@@ -24,6 +24,11 @@ pub const SAT_0215_EST: u64 = 1_797_664_500;
 pub const MON_0900_EST: u64 = 1_797_861_600; // Monday 2026-12-21
 pub const TUE_0900_EST: u64 = MON_0900_EST + 86_400;
 
+/// `hour` ET on the `k`th business day from Monday 21 Dec (weekends skipped).
+pub fn business_day(k: u64, hour: u64) -> u64 {
+    MON_0900_EST + (7 * (k / 5) + k % 5) * 86_400 + (hour - 9) * HOUR
+}
+
 pub fn nav(bps_over_par: i128) -> i128 {
     ONE + ONE * bps_over_par / 10_000
 }

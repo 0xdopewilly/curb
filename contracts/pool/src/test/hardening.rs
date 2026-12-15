@@ -8,6 +8,8 @@
 //!   never cost lenders, and a wind-down lets every lender out.
 //! * Donations to an empty pool never pay the donor, and a depositor who
 //!   sends the app's slippage limit loses at most that limit.
+//! * Every limit holds at its exact value, not only past it. Mutation
+//!   testing (.github/workflows/mutants.yml) found these were untested.
 
 use super::*;
 use proptest::prelude::*;
@@ -472,4 +474,149 @@ proptest! {
             prop_assert!(back >= amount - amount / 1_000 - 1, "depositor lost more than the limit: {} -> {}", amount, back);
         }
     }
+}
+
+// ------------------------------------------------------------- boundaries
+// Each limit at its exact value and one step past it.
+
+#[test]
+fn admin_bounds_are_inclusive() {
+    let f = Fixture::new();
+    let fee = |base_bps, slope_bps| FeeCurve {
+        base_bps,
+        slope_bps,
+    };
+    assert!(f
+        .pool
+        .try_set_fee_curve(&fee(MAX_BASE_BPS, MAX_SLOPE_BPS))
+        .is_ok());
+    assert!(f.pool.try_set_fee_curve(&fee(MAX_BASE_BPS + 1, 0)).is_err());
+    assert!(f
+        .pool
+        .try_set_fee_curve(&fee(0, MAX_SLOPE_BPS + 1))
+        .is_err());
+
+    let guard = |max_nav_age_secs, max_nav_move_bps| Guard {
+        max_nav_age_secs,
+        max_nav_move_bps,
+    };
+    assert!(f
+        .pool
+        .try_set_guard(&guard(MAX_NAV_AGE_SECS, MAX_NAV_MOVE_BPS))
+        .is_ok());
+    assert!(f.pool.try_set_guard(&guard(1, 1)).is_ok());
+    // Each bad field alone is enough to refuse.
+    for bad in [
+        guard(0, 50),
+        guard(MAX_NAV_AGE_SECS + 1, 50),
+        guard(HOUR, 0),
+        guard(HOUR, MAX_NAV_MOVE_BPS + 1),
+    ] {
+        assert!(f.pool.try_set_guard(&bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn the_guard_limits_are_inclusive() {
+    let f = Fixture::new();
+    f.lender(1_000_000 * USDC);
+    let alice = f.holder();
+    let guard = f.pool.guard();
+
+    // A print exactly max_nav_age_secs old still counts; a second more does not.
+    f.at(FRI_1800_EST + guard.max_nav_age_secs);
+    assert_eq!(f.pool.preflight().verdict, Verdict::Go);
+    assert!(f.pool.try_exit(&alice, &SHARE, &0).is_ok());
+    f.at(FRI_1800_EST + guard.max_nav_age_secs + 1);
+    assert_eq!(f.pool.preflight().verdict, Verdict::Stale);
+
+    // A move of exactly max_nav_move_bps is fine; 51 bps waits for a human.
+    let last = nav(412);
+    f.publish(last + last * i128::from(guard.max_nav_move_bps) / 10_000);
+    assert_eq!(f.pool.preflight().move_bps, guard.max_nav_move_bps);
+    assert_eq!(f.pool.preflight().verdict, Verdict::Go);
+    let last = f.pool.preflight().nav;
+    f.at(f.now() + 60);
+    f.publish(last + last * 51 / 10_000);
+    assert_eq!(f.pool.preflight().move_bps, 51);
+    assert_eq!(f.pool.preflight().verdict, Verdict::Moved);
+}
+
+#[test]
+fn slippage_limits_are_inclusive() {
+    let f = Fixture::new();
+    f.lender(1_000 * USDC);
+    let lender = Address::generate(&f.env);
+    f.usdc_sac.mint(&lender, &(2_000 * USDC));
+
+    let amount = 777 * USDC + 3;
+    let s = f.pool.state();
+    let minted = crate::pricing::shares_for_deposit(amount, s.supply, s.total_assets).unwrap();
+    assert!(f.pool.try_deposit(&lender, &amount, &(minted + 1)).is_err());
+    assert_eq!(f.pool.deposit(&lender, &amount, &minted), minted);
+
+    let burn = minted / 3;
+    let s = f.pool.state();
+    let paid = crate::pricing::assets_for_shares(burn, s.supply, s.total_assets).unwrap();
+    assert!(f.pool.try_withdraw(&lender, &burn, &(paid + 1)).is_err());
+    assert_eq!(f.pool.withdraw(&lender, &burn, &paid), paid);
+}
+
+/// An exit may take every last unit of free USDC.
+#[test]
+fn an_exit_may_empty_the_pool() {
+    let f = Fixture::new();
+    let shares = 1_000 * SHARE;
+    // A pool smaller than the exit is fully used, so the fee is the top of
+    // the curve whatever the pool's size: price it against a one-stroop pool.
+    let m = crate::pricing::exit_math(shares, nav(412), ONE, 0, 1, &f.pool.fee_curve()).unwrap();
+    f.lender(m.out);
+    let alice = f.holder();
+    assert_eq!(f.pool.exit(&alice, &shares, &0), m.out);
+    assert_eq!(f.pool.state().free_usdc, 0);
+}
+
+/// With no fund shares in the pool the NAV cannot move its share price, so
+/// even a month-old NAV does not stop lenders.
+#[test]
+fn with_no_shares_held_a_stale_nav_does_not_block_lenders() {
+    let f = Fixture::new();
+    let lender = f.lender(1_000 * USDC);
+    f.at(FRI_1800_EST + 30 * 24 * HOUR);
+    assert_eq!(f.pool.preflight().verdict, Verdict::Stale);
+    let other = Address::generate(&f.env);
+    f.usdc_sac.mint(&other, &USDC);
+    assert!(f.pool.try_deposit(&other, &USDC, &0).is_ok());
+    assert!(f.pool.try_withdraw(&lender, &(10 * USDC), &0).is_ok());
+}
+
+/// At 16 open tickets the crank stops opening more: the shares wait in the
+/// pool until a ticket settles.
+#[test]
+fn open_tickets_are_capped_at_16() {
+    let f = Fixture::new();
+    f.lender(1_000_000 * USDC);
+    let alice = f.holder();
+    let reserve = f.desk.reserve();
+    let sink = Address::generate(&f.env);
+    f.usdc.transfer(&f.desk.address, &sink, &reserve);
+
+    let mut day = 0;
+    while f.pool.state().open_tickets < MAX_OPEN_TICKETS {
+        assert!(day < 40, "tickets did not pile up");
+        f.at(business_day(day, 10));
+        f.publish(nav(413));
+        f.pool.exit(&alice, &(100 * SHARE), &0);
+        f.pool.crank();
+        day += 1;
+    }
+
+    f.at(business_day(day, 10));
+    f.publish(nav(413));
+    f.pool.exit(&alice, &(100 * SHARE), &0);
+    let report = f.pool.crank();
+    assert_eq!(report.submitted_ticket, 0);
+    let s = f.pool.state();
+    assert_eq!(s.open_tickets, MAX_OPEN_TICKETS);
+    assert_eq!(s.held_shares, 100 * SHARE);
 }

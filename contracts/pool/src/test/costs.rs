@@ -68,11 +68,6 @@ fn wasm_or_skip() -> Option<Wasm> {
     wasm
 }
 
-/// The next business day at `hour` ET, `k` business days after Monday 21 Dec.
-fn business_day(k: u64, hour: u64) -> u64 {
-    MON_0900_EST + (7 * (k / 5) + k % 5) * 86_400 + (hour - 9) * HOUR
-}
-
 #[test]
 fn every_call_fits_a_mainnet_transaction_with_room_to_spare() {
     let Some(wasm) = wasm_or_skip() else { return };

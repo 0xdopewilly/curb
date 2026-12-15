@@ -171,3 +171,32 @@ fn prices_is_capped() {
     }
     assert_eq!(s.feed.prices(&s.fund, &1_000).unwrap().len(), MAX_RECORDS);
 }
+
+#[test]
+fn max_step_bounds_are_inclusive() {
+    let s = setup();
+    assert!(s.feed.try_set_max_step_bps(&0).is_err());
+    s.feed.set_max_step_bps(&STEP_CEILING_BPS);
+    assert_eq!(s.feed.max_step_bps(), STEP_CEILING_BPS);
+    assert!(s
+        .feed
+        .try_set_max_step_bps(&(STEP_CEILING_BPS + 1))
+        .is_err());
+}
+
+/// The feed keeps itself and its prints on the ledger for 60 days.
+#[test]
+fn the_feed_keeps_itself_alive_for_sixty_days() {
+    use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
+    let s = setup();
+    s.feed.publish(&ONE, &now(&s.env));
+    let (instance, record) = s.env.as_contract(&s.feed.address, || {
+        let storage = s.env.storage();
+        (
+            storage.instance().get_ttl(),
+            storage.persistent().get_ttl(&DataKey::Record(0)),
+        )
+    });
+    assert_eq!(instance, TTL_EXTEND_TO);
+    assert_eq!(record, TTL_EXTEND_TO);
+}
