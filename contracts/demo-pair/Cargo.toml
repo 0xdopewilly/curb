@@ -1,0 +1,20 @@
+[package]
+name = "curb-demo-pair"
+description = "DEMO: a deliberately thin constant-product pair for fund shares and USDC, standing in for a thin DEX book"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+curb-interfaces = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+proptest = { workspace = true }

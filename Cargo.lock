@@ -479,6 +479,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2931af7e13dc045d8e9d26afccc6fa115d64e115c9c84b1166288b46f6782c2"
 
 [[package]]
+name = "curb-demo-market"
+version = "0.1.0"
+dependencies = [
+ "curb-demo-pair",
+ "curb-interfaces",
+ "curb-issuer-desk",
+ "curb-nav-feed",
+ "curb-pool",
+ "proptest",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "curb-demo-pair"
+version = "0.1.0"
+dependencies = [
+ "curb-interfaces",
+ "proptest",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "curb-interfaces"
 version = "0.1.0"
 dependencies = [

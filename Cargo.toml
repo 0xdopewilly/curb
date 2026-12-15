@@ -15,6 +15,8 @@ stellar-tokens = "0.8.0"
 curb-interfaces = { path = "contracts/interfaces" }
 curb-nav-feed = { path = "contracts/nav-feed" }
 curb-issuer-desk = { path = "contracts/issuer-desk" }
+curb-pool = { path = "contracts/pool" }
+curb-demo-pair = { path = "contracts/demo-pair" }
 proptest = "1.12.0"
 
 [profile.release]

@@ -32,7 +32,9 @@ jobs:
         env:
           CURB_REQUIRE_WASM: "1"
       - name: costs against mainnet's limits
-        run: cargo test -p curb-pool costs -- --nocapture
+        run: |
+          cargo test -p curb-pool costs -- --nocapture
+          cargo test -p curb-demo-market costs -- --nocapture
       - name: the live testnet contracts are this build
         run: scripts/verify-deployed.sh
 

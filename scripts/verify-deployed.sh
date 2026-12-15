@@ -16,8 +16,10 @@ bad=0
 for dep in deployments/*.json; do
   name=$(basename "$dep" .json)
   network=$(field network "$dep")
-  for pair in pool:curb_pool feed:curb_nav_feed desk:curb_issuer_desk; do
+  for pair in pool:curb_pool feed:curb_nav_feed desk:curb_issuer_desk \
+              pair:curb_demo_pair dex:curb_demo_market curb:curb_demo_market; do
     id=$(field "${pair%%:*}" "$dep")
+    [ -n "$id" ] || continue  # a stack without the lending demo
     built=target/wasm32v1-none/release/${pair#*:}.wasm
     [ -f "$built" ] || { echo "missing $built: run stellar contract build"; exit 1; }
     for try in 1 2 3; do
