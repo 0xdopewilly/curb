@@ -107,20 +107,33 @@ The Rust compiler is pinned ([`rust-toolchain.toml`](../rust-toolchain.toml)), s
 
 ## Mutation testing
 
-[`mutants.yml`](../.github/workflows/mutants.yml) runs [cargo-mutants](https://mutants.rs) over all four contract crates. It makes one small wrong edit at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a default value) and runs every test. A mutant that no test notices is a gap in the tests.
+[`mutants.yml`](../.github/workflows/mutants.yml) runs [cargo-mutants](https://mutants.rs) over all six contract crates. It makes one small wrong edit at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a default value) and runs every test. A mutant that no test notices is a gap in the tests.
 
 | Run | Caught | Hung the tests | Missed | Score |
 |---|---:|---:|---:|---:|
 | [First run](https://github.com/0xdopewilly/curb/actions/runs/49593367991) | 339 | 53 | 24 | 94.2% |
 | [After closing the gaps](https://github.com/0xdopewilly/curb/actions/runs/49605873146) | 368 | 46 | 2 | 99.5% |
+| [With the lending demo](https://github.com/0xdopewilly/curb/actions/runs/49630756888) | 458 | 166 | 25 | 96.1% |
+| [After closing its gaps](https://github.com/0xdopewilly/curb/actions/runs/49638981161) | 526 | 113 | 10 | 98.5% |
 
-Score = (caught + hung) / the 416 mutants that compiled. A mutant that hangs the tests counts as caught. A further 45 did not compile.
+Score = (caught + hung) / the mutants that compiled: 416 for the exit pool's four crates, 649 once the pair and the market were added. A mutant that hangs the tests counts as caught. In the latest run a further 63 did not compile. Every miss left is equivalent: the four exit‑pool crates catch 414 of 416, and the two demo crates 225 of 233.
 
 What the first run's 24 misses were, and what changed:
 
 - **21 were limits never tested at their exact value**: the guard's 26 hours and 50 bps, the fee and guard bounds, both slippage limits, an exit that takes the last free USDC, deposits on a stale NAV with no shares held, the 16‑ticket cap, and the feed's step ceiling. Each now has a test at the limit and one step past it ([`hardening.rs`](../contracts/pool/src/test/hardening.rs), [nav‑feed `test.rs`](../contracts/nav-feed/src/test.rs)).
 - **1 was the feed's 60‑day storage lifetime**, now pinned by `the_feed_keeps_itself_alive_for_sixty_days`. An earlier local run had found the same gap in the pool (`the_pool_keeps_itself_alive_for_sixty_days`).
-- **2 are equivalent**, and they are the only ones left: they cannot change what the contracts do, because the desk re‑checks the same condition. One lets the crank ask the desk to pay an unsettled ticket, the other lets it ask with zero shares; the desk refuses both. Each is explained in [`.github/mutants-equivalent.txt`](../.github/mutants-equivalent.txt). The workflow still runs them, and fails on any other miss.
+- **2 are equivalent**: they cannot change what the contracts do, because the desk re‑checks the same condition. One lets the crank ask the desk to pay an unsettled ticket, the other lets it ask with zero shares; the desk refuses both.
+
+What the lending demo's first run missed (23, besides those 2), and what changed:
+
+- **15 were real gaps**, now tested ([`demo-market` tests](../contracts/demo-market/src/test.rs), [`demo-pair` tests](../contracts/demo-pair/src/test.rs)):
+  - **Transfers of nothing.** Liquidations, repayments, covers and resets that owe nothing must move nothing. The tests read the token's events and count zero transfers.
+  - **Limits.** The bonus and rate caps; a withdrawal that leaves a loan exactly at its limit.
+  - **A worthless pair.** A pair whose price reads zero must halt the market priced by it.
+  - **Storage.** Empty positions are removed, and both contracts keep themselves and their loans alive for 60 days.
+- **8 are equivalent.** A cap on the fee that the pool's own bounds make unreachable. A NAV check that Curb's `Go` verdict already implies. Interest on zero debt or zero time. A bad‑debt write of the same number. A pair lookup that fails one line later instead of at once.
+
+Each equivalent is explained in [`.github/mutants-equivalent.txt`](../.github/mutants-equivalent.txt). The workflow still runs them, and it fails on any other miss.
 
 ## Not covered
 
