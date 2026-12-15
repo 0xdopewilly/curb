@@ -70,6 +70,29 @@ fn each_call_needs_exactly_the_right_signature() {
     signed_only_by(&f, &f.admin, "desk.approve");
 }
 
+/// The pool keeps itself on the ledger: a state-changing call tops its
+/// instance up to 60 days, and once a day has gone by the next call tops it
+/// up again.
+#[test]
+fn the_pool_keeps_itself_alive_for_sixty_days() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    const DAY: u32 = 17_280; // ledgers
+    let f = Fixture::new();
+    let ttl = || {
+        f.env
+            .as_contract(&f.pool.address, || f.env.storage().instance().get_ttl())
+    };
+    let lender = f.lender(1_000 * USDC);
+    assert_eq!(ttl(), 60 * DAY);
+
+    f.env
+        .ledger()
+        .set_sequence_number(f.env.ledger().sequence() + 2 * DAY);
+    assert_eq!(ttl(), 58 * DAY);
+    f.pool.withdraw(&lender, &(10 * USDC), &0);
+    assert_eq!(ttl(), 60 * DAY);
+}
+
 /// Calls `$try_call` signed by `$who` only, for `$contract.$name($args)`.
 macro_rules! signed_by {
     ($f:expr, $who:expr, $contract:expr, $name:literal, $args:expr, $try_call:expr) => {{

@@ -1,0 +1,79 @@
+name: mutants
+
+# Mutation testing. cargo-mutants makes one small wrong edit to the contracts
+# at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a
+# default) and runs every test. A mutant that no test notices is a gap in the
+# tests. Split over six runners; the summary job lists every mutant no test
+# caught. Run by hand: Actions → mutants → Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - name: mutants, shard ${{ matrix.shard }} of 6
+        # Exit 2 means some mutants were missed and 3 means timeouts; the
+        # summary job reports both, so neither fails this step.
+        run: |
+          set +e
+          cargo mutants --test-workspace=true --shard ${{ matrix.shard }}/6 -j 2 -o out
+          code=$?
+          echo "cargo mutants exited $code"
+          [ "$code" -le 3 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: |
+            out/mutants.out/*.txt
+            out/mutants.out/outcomes.json
+
+  summary:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutants-*
+          path: shards
+      - name: Summary
+        run: |
+          count() { cat shards/*/"$1".txt 2>/dev/null | grep -c . || true; }
+          caught=$(count caught); missed=$(count missed); timeout=$(count timeout); unviable=$(count unviable)
+          tested=$((caught + missed + timeout))
+          {
+            echo "## Mutation testing"
+            echo
+            echo "| Caught | Missed | Timed out | Did not compile | Score |"
+            echo "|---:|---:|---:|---:|---:|"
+            echo "| $caught | $missed | $timeout | $unviable | $(( tested > 0 ? 100 * (caught + timeout) / tested : 0 ))% |"
+            echo
+            echo "Score = (caught + timed out) / mutants that compiled. A timeout counts as caught: the mutant hung the tests."
+            if [ "$missed" -gt 0 ]; then
+              echo
+              echo "### Missed"
+              echo
+              cat shards/*/missed.txt | sed 's/^/- `/; s/$/`/'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$missed" -eq 0 ]
