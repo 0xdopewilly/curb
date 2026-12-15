@@ -10,16 +10,21 @@ Notes for anyone, human or agent, building, testing or reviewing Curb.
   - `issuer-desk/` MOCK transfer agent: redemption windows, tickets, faucet
   - `pool/` the Curb pool: `exit`, `deposit`, `withdraw`, `crank`, `preflight`, `quote`, `state`
 - `web/` Vite + React + TypeScript app. Contract clients in `web/src/contracts/` are generated from the wasm (`npm run bindings`).
-- `scripts/` `deploy.sh`, `seed.sh`, `publish-nav.sh`, `keeper.sh` (bash + stellar-cli)
+- `scripts/` `deploy.sh`, `seed.sh`, `publish-nav.sh`, `keeper.sh`, `heartbeat-watch.sh`, `verify-deployed.sh` (bash + stellar-cli)
+- `docs/SECURITY.md` risks, what stops each one and the test that proves it; costs on mainnet's limits
 - `deployments/` live testnet addresses; the app reads these at build time
 
 ## Commands
 
 ```bash
-cargo test                          # all contract tests (about 20 s; includes property tests)
+stellar contract build              # wasm into target/wasm32v1-none/release (Rust pinned in rust-toolchain.toml)
+cargo test                          # all contract tests (about 40 s; property tests; costs.rs runs on the Wasm above, or skips without it)
+CURB_REQUIRE_WASM=1 cargo test      # as CI: fail instead of skipping when the Wasm is missing
+cargo test -p curb-pool costs -- --nocapture   # cost table against mainnet's per-transaction limits
+scripts/verify-deployed.sh          # every contract in deployments/ is byte for byte this build
+cargo mutants -f contracts/pool/src/lib.rs     # mutation testing (cargo install cargo-mutants)
 cargo clippy --all-targets          # must stay clean
 cargo fmt --check
-stellar contract build              # wasm into target/wasm32v1-none/release
 
 cd web
 npm ci

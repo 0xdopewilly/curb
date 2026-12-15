@@ -1,0 +1,6 @@
+# Pinned so that `stellar contract build` reproduces the deployed Wasm byte for
+# byte (scripts/verify-deployed.sh). The compiler version is part of the Wasm.
+[toolchain]
+channel = "1.99.1"
+targets = ["wasm32v1-none"]
+components = ["clippy", "rustfmt"]

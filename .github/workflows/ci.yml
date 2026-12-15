@@ -10,21 +10,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # The same compiler as rust-toolchain.toml, so the Wasm reproduces.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.99.1"
           targets: wasm32v1-none
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
       - name: stellar-cli
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -sSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$HOME/.local/bin" stellar
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: wasm builds
-        run: stellar --version && stellar contract build
+        run: stellar --version && stellar contract build && sha256sum target/wasm32v1-none/release/*.wasm
+      # The cost tests run on the Wasm just built; CURB_REQUIRE_WASM stops
+      # them skipping.
+      - run: cargo test
+        env:
+          CURB_REQUIRE_WASM: "1"
+      - name: costs against mainnet's limits
+        run: cargo test -p curb-pool costs -- --nocapture
+      - name: the live testnet contracts are this build
+        run: scripts/verify-deployed.sh
 
   web:
     runs-on: ubuntu-latest

@@ -32,6 +32,7 @@ Built for **Stellar Hacks: Full Orbit**.
 - [For judges: where to look](#for-judges-where-to-look)
 - [Try it in two minutes](#try-it-in-two-minutes)
 - [On‑chain proof](#on-chain-proof)
+- [The market](#the-market)
 - [How it works](#how-it-works)
 - [Real and mock](#real-and-mock)
 - [Tests](#tests)
@@ -46,8 +47,8 @@ Built for **Stellar Hacks: Full Orbit**.
 |---|---|
 | **Working product** (30) | The [live app](https://curb-exit.vercel.app), with a built‑in test wallet so no extension is needed. The [hourly proof log](https://github.com/0xdopewilly/curb/tree/proof): a headless browser uses the live app every hour and records every transaction. A [keeper](.github/workflows/keeper.yml) keeps both deployments running every 10 minutes. |
 | **Innovation** (25) | Pricing from a SEP‑40 NAV feed, never a DEX. A pre‑flight guard inside the contract. A permissionless crank that hands shares to the issuer and collects settlement. A pool share whose value counts shares in orbit and USDC owed on tickets. See [How it works](#how-it-works). |
-| **Market fit** (25) | Tokenized funds redeem only in issuer windows. Holders who need cash outside them, and lending protocols that need somewhere to liquidate fund collateral at NAV, are the users. See [Who it is for](#who-it-is-for). |
-| **Code quality** (20) | 51 contract tests, including property tests over random sequences. 4,177 shared test vectors that pin the app's TypeScript maths to the contracts. Clippy clean, CI on every commit. See [Tests](#tests) and [`AGENTS.md`](AGENTS.md). |
+| **Market fit** (25) | $4.92B of real‑world assets already live on Stellar, and the funds among them redeem on business days, by hand, or from a thin DEX. Instant exits at NAV are proven on other chains (Circle for BUIDL, Superstate, Upshift). Stellar's own $10.97M YieldBlox loss came from pricing a tokenized Treasury off a thin DEX. See [The market](#the-market). |
+| **Code quality** (20) | 58 contract tests, including property tests over random sequences and a model of the NAV guard. Every privileged call is tried with a stranger's key. Costs measured on the real Wasm against mainnet's limits. The six live contracts are byte for byte this repo's build, checked in CI. 4,177 shared vectors pin the app's TypeScript maths to the contracts. See [Tests](#tests), [risks](docs/SECURITY.md) and [`AGENTS.md`](AGENTS.md). |
 
 ## Try it in two minutes
 
@@ -131,6 +132,50 @@ stellar contract invoke --id $POOL --source reader --network testnet --send=no -
 
 Or open a pool on stellar.expert and read its events: `exit`, `deposit`, `withdraw`, `submitted` (shares handed to the desk) and `collected` (USDC back).
 
+## The market
+
+### Tokenized funds already live on Stellar
+
+| | Value | Source |
+|---|---|---|
+| Real‑world assets on Stellar | $4.92B | [rwa.xyz](https://app.rwa.xyz/networks/stellar), 15 Dec 2026 |
+| Spiko (EU and US T‑bill funds) | $2.5B | same page, by platform |
+| Franklin Templeton (BENJI, the OnChain U.S. Government Money Fund) | $1.2B | same page, by platform |
+| Ondo (USDY) | $540.7M | same page, by platform |
+| Tokenized US Treasury funds, every chain | $14.77B | [rwa.xyz](https://app.rwa.xyz/treasuries), 15 Dec 2026 |
+
+### How they redeem today
+
+| Fund | Redemption, in the issuer's words | Source |
+|---|---|---|
+| Franklin BENJI | "purchases and redemptions of Fund shares will only be processed during normal business hours on business days" | [SEC summary prospectus](https://www.sec.gov/Archives/edgar/data/1786958/000174177325002849/c497k.htm), 1 Aug 2025 |
+| Spiko USTBL, EUTBL | Orders execute every business day; orders after the 11:30 Paris cut‑off "are deferred to the next business day's execution" | [Spiko docs](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) |
+| Ondo USDY on Stellar | "Manual via support, paired with USDC $5,000 minimum; each request is reviewed individually". Instant redemption exists only on other chains. | [Ondo docs](https://docs.ondo.finance/general-access-products/usdy/at-a-glance.md) |
+| Etherfuse Stablebonds | "Redemptions are filled from market liquidity", and show "Insufficient Liquidity" until more arrives | [Etherfuse support](https://support.etherfuse.com/articles/7757063545-how-on-chain-purchases-work) |
+
+These are permissioned tokens: holders sit on an allowlist that the transfer agent keeps. Curb's pool is just another approved holder, which is how the demo desk works too (`approve`). BENJI shares have been transferable peer to peer, retail included, since May 2025 ([Stellar case study](https://stellar.org/case-studies/franklin-templeton)), so a holder can hand shares to an approved pool.
+
+### Why a DEX price is not enough
+
+On 22 February 2026 the collateral behind a $10.97 million loss on Stellar was a tokenized Treasury. YieldBlox's pool on Blend accepted USTRY, "a yield‑bearing US Treasury stablebond from Etherfuse", whose USDC pair on the Stellar DEX had "less than $1 in hourly trading volume". One trade "pushed USTRY from ~$1.06 to ~$106.74", the oracle followed, and the inflated collateral was borrowed against ([rekt.news](https://rekt.news/yieldblox-rekt)). A fund share has one honest price a day, its NAV. Curb prices only from that.
+
+### The same idea works elsewhere
+
+| Who | What | When |
+|---|---|---|
+| Circle, for BlackRock's BUIDL | A USDC contract giving holders "a near‑instant, 24/7 BUIDL off‑ramp" | [April 2024](https://www.circle.com/en/pressroom/circle-announces-usdc-smart-contract-for-transfers-by-blackrocks-buidl-fund-investors) |
+| Superstate, Invesco USTB | USDC proceeds "delivered immediately (including non‑business days, subject to available liquidity)" | [docs](https://docs.superstate.com/investors/tokenized-funds/available-funds/invesco-ustb.md) |
+| Upshift Clear | Liquidity providers front instant redemptions while "the actual underlying redemption from the RWA issuer happens in the background"; launched with Superstate's USCC | [May 2026](https://www.theblock.co/post/401285/upshift-rolls-out-new-vault-platform-providing-bridging-capital-for-instant-rwa-redemptions) |
+
+Curb is that pattern, built for Stellar: priced from a SEP‑40 NAV feed that Blend can already read, guarded inside the contract, settled by a crank anyone can call, and open source. We found no on‑chain USDC exit at NAV on Stellar that is open at all hours.
+
+### Who it is for
+
+- **Holders** of tokenized treasury and money‑market funds (treasurers, DAOs, market makers, wallets) who need cash outside fund hours.
+- **Lenders** who want a short, fee‑paying USDC position backed by fund shares valued at NAV.
+- **Lending protocols** that need somewhere to liquidate fund collateral at NAV at any hour. That is what makes lending against these tokens safe, and it is the part of the YieldBlox story Curb fixes: liquidations at NAV, never at whatever a thin book prints.
+- **Issuers**, whose funds become usable as collateral and cash at any hour without changing their own redemption process.
+
 ## How it works
 
 ### One exit, start to finish
@@ -162,14 +207,6 @@ sequenceDiagram
 | 03 Re‑entry | While the issuer's window is open, anyone cranks: the pool hands every held share to the redemption desk, which strikes them at NAV and opens a ticket. | `pool.crank()` → `desk.request_redemption` |
 | 04 Splashdown, T+1 | Once the ticket settles, the next crank collects the USDC back into the pool. | `pool.crank()` → `desk.claim` |
 
-### Who it is for
-
-- **Holders** of tokenized treasury and money‑market funds (treasurers, DAOs, market makers, wallets) who need cash outside fund hours.
-- **Lenders** who want a short, fee‑paying USDC position backed by fund shares valued at NAV.
-- **Lending protocols** that need somewhere to liquidate fund collateral at NAV at any hour. That is what makes lending against these tokens safe. In February 2026 one trade in a thin market moved a Stellar lending oracle and about $10M left YieldBlox's pool. A fund share has one honest price a day, and Curb prices from it.
-
-On Ethereum, Circle built a contract that swaps BlackRock's BUIDL for USDC, and Ondo offers instant redemptions for its funds. We found nothing like it on Stellar.
-
 ### Pricing
 
 ```
@@ -188,6 +225,8 @@ The fee as the pool fills:
 A worked example from the live app: exiting 100 TBILL‑D at NAV 1.041279 with the pool about 1% used gives 104.1279 USDC gross, a fee of about 4.0 bps (0.0417 USDC), and **104.09 USDC** paid.
 
 Every rounding favours the pool, so no exit can make lenders poorer. The fee is cheap while the pool is liquid and dear for the last dollars, which is when lenders carry the most risk and when new lenders should be paid to arrive. The app quotes with a line‑for‑line port of the contract's pricing module ([`web/src/lib/pricing.ts`](web/src/lib/pricing.ts)), so the number on screen is the number the contract computes. Shared test vectors check that on every commit.
+
+**Network fees.** Testnet and mainnet charge the same Soroban fee rates (only storage rent differs, because it depends on each network's size), so the hourly proof runs show what mainnet would charge. Median fee paid over those runs: an exit 0.0013 XLM, a deposit 0.006 XLM, a withdrawal 0.017 XLM, the crank that collects a settled ticket 0.0011 XLM, and the crank that hands shares to the desk 0.11 XLM, most of it rent for the new ticket on the ledger. Anyone can pay that last one, once per batch. Costs against mainnet's per‑transaction limits are in [`docs/SECURITY.md`](docs/SECURITY.md#costs-on-mainnets-limits).
 
 ### The NAV guard
 
@@ -225,12 +264,15 @@ A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppel
 
 | Layer | What runs | Where |
 |---|---|---|
-| Contracts | 51 tests: pool 29, issuer desk 12, NAV feed 8, shared types 2. | `cargo test` |
-| Property tests | Random sequences of deposits, exits, withdrawals, NAV prints and cranks. They check that the share price never falls while the NAV holds, that the balance sheet always adds up, that no exit pays more than the shares' NAV value, that a wind‑down settles everything, and that lenders lose at most rounding dust. | [`contracts/pool/src/test/invariants.rs`](contracts/pool/src/test/invariants.rs) |
+| Contracts | 58 tests: pool 36, issuer desk 12, NAV feed 8, shared types 2. | `cargo test` |
+| Property tests | Random sequences of deposits, exits, withdrawals, donations, NAV prints and cranks. They check that the share price never falls except when the fund's NAV does, that the balance sheet always adds up and matches what the desk owes, that no exit pays more than the shares' NAV value, that a wind‑down lets every lender out, and that lenders lose at most rounding dust. The NAV guard is checked against a three‑line model of its rule over random print histories, and the first‑deposit donation attack never pays the donor. | [`invariants.rs`](contracts/pool/src/test/invariants.rs), [`hardening.rs`](contracts/pool/src/test/hardening.rs) |
+| Who signs what | Records who signed every call, then tries every privileged call on the pool, the feed and the desk with a stranger's key (refused) and the right key (accepted), including real upgrades. | [`hardening.rs`](contracts/pool/src/test/hardening.rs), [`costs.rs`](contracts/pool/src/test/costs.rs) |
+| Costs | Every call on the built Wasm against mainnet's per‑transaction limits. The worst case, a crank that settles 16 tickets and opens one, uses 6.7% of the instruction limit and 61.6% of the event limit. | [`costs.rs`](contracts/pool/src/test/costs.rs), [table](docs/SECURITY.md#costs-on-mainnets-limits) |
+| Deployed = built | Fetches the six live contracts from testnet and matches their SHA‑256 to this repo's build. The compiler is pinned so the build reproduces. | [`scripts/verify-deployed.sh`](scripts/verify-deployed.sh) |
 | Shared vectors | The pool's tests write and check 553 pricing vectors, the desk's tests 3,624 calendar vectors. `npm test` runs the app's TypeScript ports over the same files, so a port that drifts by one unit, or one second, fails CI. | [`contracts/pool/testdata/`](contracts/pool/testdata), [`contracts/issuer-desk/testdata/`](contracts/issuer-desk/testdata), [`web/test/`](web/test) |
 | End to end | A first‑time visitor's whole flow in a real browser against the live contracts: activate, trustline, DEX swap, lend, trustline, demo shares, exit, withdraw. | [`web/e2e/flight.mjs`](web/e2e/flight.mjs) |
 | Hourly proof | The proof run above, every hour, against production. | [`proof.yml`](.github/workflows/proof.yml), [proof log](https://github.com/0xdopewilly/curb/tree/proof) |
-| CI | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm test`, type‑check and build, on every commit. | [`ci.yml`](.github/workflows/ci.yml) |
+| CI | `cargo fmt --check`, `cargo clippy -D warnings`, the Wasm build, `cargo test` with the cost tests on that Wasm, the deployed‑code check, `npm test`, type‑check and build, on every commit. | [`ci.yml`](.github/workflows/ci.yml) |
 
 ## Run it yourself
 
@@ -250,9 +292,11 @@ CHROME=/path/to/chrome npm run e2e
 FLOW=proof PROOF_OUT=run.json CHROME=/path/to/chrome npm run e2e
 PROOF_OUT=run.json node e2e/cycle.mjs    # follows the exit until the USDC is back (up to 25 min)
 
-# the contracts
-cd .. && cargo test
-stellar contract build                   # needs stellar-cli and the wasm32v1-none target
+# the contracts (rust-toolchain.toml pins Rust 1.99.1; rustup fetches it)
+cd .. && stellar contract build          # needs stellar-cli
+cargo test                               # the cost tests use the Wasm just built
+cargo test -p curb-pool costs -- --nocapture   # the cost table
+scripts/verify-deployed.sh               # the live contracts are this build
 ```
 
 To deploy a stack of your own (needs [stellar-cli](https://developers.stellar.org/docs/tools/cli) identities funded by Friendbot):
@@ -280,8 +324,9 @@ web/
   src/lib/      pricing.ts and calendar.ts (ports of the contracts), Stellar clients, wallets
   e2e/          flight.mjs (browser), cycle.mjs (on-chain follow-through), proof-report.mjs
   test/         the shared-vector tests
-scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh
+scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh, verify-deployed.sh
 deployments/    live contract addresses
+docs/           SECURITY.md (risks, costs, deployed = built), screens
 .github/        ci.yml, heartbeat.yml (the clock), keeper.yml (every 10 min), proof.yml (hourly)
 ```
 

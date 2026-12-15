@@ -38,12 +38,20 @@ mod test {
         assert_eq!(mul_div_ceil(7, 3, 2), Some(11));
         assert_eq!(mul_div_ceil(6, 3, 2), Some(9));
         assert_eq!(mul_div_floor(0, 3, 2), Some(0));
+        assert_eq!(mul_div_floor(3, 0, 2), Some(0));
+        assert_eq!(mul_div_ceil(0, 3, 2), Some(0));
+        assert_eq!(mul_div_ceil(3, 0, 2), Some(0));
     }
 
     #[test]
     fn rejects_bad_input() {
         assert_eq!(mul_div_floor(1, 1, 0), None);
         assert_eq!(mul_div_floor(-1, 1, 1), None);
+        assert_eq!(mul_div_floor(1, -1, 1), None);
+        assert_eq!(mul_div_floor(1, 1, -1), None);
+        assert_eq!(mul_div_ceil(-1, 1, 1), None);
+        assert_eq!(mul_div_ceil(1, -1, 1), None);
+        assert_eq!(mul_div_ceil(1, 1, 0), None);
         assert_eq!(mul_div_ceil(i128::MAX, 2, 1), None);
         assert_eq!(scale(40), None);
         assert_eq!(scale(14), Some(100_000_000_000_000));

@@ -9,6 +9,8 @@ use soroban_sdk::{
     Address, Env,
 };
 
+mod costs;
+mod hardening;
 mod invariants;
 mod vectors;
 
@@ -26,8 +28,33 @@ pub fn nav(bps_over_par: i128) -> i128 {
     ONE + ONE * bps_over_par / 10_000
 }
 
+/// The contracts as built by `stellar contract build`, for tests that need
+/// the real VM's costs. Native registration (the default) skips them.
+pub struct Wasm {
+    pub feed: std::vec::Vec<u8>,
+    pub desk: std::vec::Vec<u8>,
+    pub pool: std::vec::Vec<u8>,
+}
+
+impl Wasm {
+    /// Reads target/wasm32v1-none/release/*.wasm, or None if not built.
+    pub fn load() -> Option<Wasm> {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../target/wasm32v1-none/release/"
+        );
+        let read = |name: &str| std::fs::read(std::format!("{dir}{name}.wasm")).ok();
+        Some(Wasm {
+            feed: read("curb_nav_feed")?,
+            desk: read("curb_issuer_desk")?,
+            pool: read("curb_pool")?,
+        })
+    }
+}
+
 pub struct Fixture {
     pub env: Env,
+    pub admin: Address,
     pub pool: CurbPoolClient<'static>,
     pub feed: NavFeedClient<'static>,
     pub desk: IssuerDeskClient<'static>,
@@ -40,6 +67,15 @@ impl Fixture {
     /// A fund at NAV 1.0412 printed Friday 18:00 ET, a desk on US fund
     /// hours, and an empty pool, at Saturday 02:15 ET.
     pub fn new() -> Fixture {
+        Fixture::build(None)
+    }
+
+    /// The same fixture with every Curb contract running as Wasm.
+    pub fn wasm(wasm: &Wasm) -> Fixture {
+        Fixture::build(Some(wasm))
+    }
+
+    fn build(wasm: Option<&Wasm>) -> Fixture {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
@@ -51,61 +87,64 @@ impl Fixture {
         fund_sac.issuer().set_flag(IssuerFlags::RevocableFlag);
         let usdc_sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
 
-        let feed_id = env.register(
-            NavFeed,
-            (
-                admin.clone(),
-                admin.clone(),
-                Asset::Stellar(usdc_sac.address()),
-                Asset::Stellar(fund_sac.address()),
-                14u32,
-                86_400u32,
-                1_000u32,
-            ),
+        let feed_args = (
+            admin.clone(),
+            admin.clone(),
+            Asset::Stellar(usdc_sac.address()),
+            Asset::Stellar(fund_sac.address()),
+            14u32,
+            86_400u32,
+            1_000u32,
         );
+        let feed_id = match wasm {
+            Some(w) => env.register(w.feed.as_slice(), feed_args),
+            None => env.register(NavFeed, feed_args),
+        };
         let feed = NavFeedClient::new(&env, &feed_id);
         feed.publish(&nav(412), &FRI_1800_EST);
 
-        let desk_id = env.register(
-            IssuerDesk,
-            (
-                admin.clone(),
-                fund_sac.address(),
-                usdc_sac.address(),
-                feed_id.clone(),
-                Schedule::Weekly(WeeklyWindow {
-                    utc_offset_secs: EST,
-                    open_secs: 9 * 3_600,
-                    close_secs: 16 * 3_600,
-                }),
-                4 * 86_400u64,
-                FaucetConfig {
-                    amount: 100_000 * SHARE,
-                    cooldown_secs: 0,
-                },
-            ),
+        let desk_args = (
+            admin.clone(),
+            fund_sac.address(),
+            usdc_sac.address(),
+            feed_id.clone(),
+            Schedule::Weekly(WeeklyWindow {
+                utc_offset_secs: EST,
+                open_secs: 9 * 3_600,
+                close_secs: 16 * 3_600,
+            }),
+            4 * 86_400u64,
+            FaucetConfig {
+                amount: 100_000 * SHARE,
+                cooldown_secs: 0,
+            },
         );
+        let desk_id = match wasm {
+            Some(w) => env.register(w.desk.as_slice(), desk_args),
+            None => env.register(IssuerDesk, desk_args),
+        };
         StellarAssetClient::new(&env, &fund_sac.address()).set_admin(&desk_id);
         let desk = IssuerDeskClient::new(&env, &desk_id);
 
-        let pool_id = env.register(
-            CurbPool,
-            (
-                admin.clone(),
-                usdc_sac.address(),
-                fund_sac.address(),
-                feed_id,
-                desk_id.clone(),
-                FeeCurve {
-                    base_bps: 4,
-                    slope_bps: 30,
-                },
-                Guard {
-                    max_nav_age_secs: 26 * HOUR,
-                    max_nav_move_bps: 50,
-                },
-            ),
+        let pool_args = (
+            admin.clone(),
+            usdc_sac.address(),
+            fund_sac.address(),
+            feed_id,
+            desk_id.clone(),
+            FeeCurve {
+                base_bps: 4,
+                slope_bps: 30,
+            },
+            Guard {
+                max_nav_age_secs: 26 * HOUR,
+                max_nav_move_bps: 50,
+            },
         );
+        let pool_id = match wasm {
+            Some(w) => env.register(w.pool.as_slice(), pool_args),
+            None => env.register(CurbPool, pool_args),
+        };
         // The transfer agent approves the pool to hold fund shares.
         desk.approve(&pool_id);
         // The fund keeps cash on hand for settlements.
@@ -114,6 +153,7 @@ impl Fixture {
 
         env.ledger().set_timestamp(SAT_0215_EST);
         Fixture {
+            admin,
             pool: CurbPoolClient::new(&env, &pool_id),
             feed,
             desk,
