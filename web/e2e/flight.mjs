@@ -196,20 +196,29 @@ async function lab() {
 
 /** Sends the test wallet's leftover USDC back to the desk that pays the run's redemptions. The key never leaves this process. */
 async function giveBack() {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    if (await giveBackOnce(attempt)) return;
+    await sleep(3_000 * attempt);
+  }
+}
+
+async function giveBackOnce(attempt) {
   try {
     const dep = JSON.parse(readFileSync(new URL("../../deployments/testnet-rapid.json", import.meta.url), "utf8"));
     const secret = await page.evaluate(() => localStorage.getItem("curb.burner"));
-    if (!secret) return;
+    if (!secret) return true;
     const kp = Keypair.fromSecret(secret);
     const opts = { rpcUrl: "https://soroban-testnet.stellar.org", networkPassphrase: Networks.TESTNET, publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, Networks.TESTNET) };
     const usdc = await contract.Client.from({ ...opts, contractId: dep.usdc.contract });
     const cash = (await usdc.balance({ id: kp.publicKey() })).result;
-    if (cash <= 0n) return;
+    if (cash <= 0n) return true;
     const sent = await (await usdc.transfer({ from: kp.publicKey(), to: dep.desk, amount: cash })).signAndSend();
     log(`ok   returned ${(Number(cash) / 1e7).toFixed(2)} USDC to the desk`);
     proof.steps.push({ clock: await clock(), label: "Return leftover USDC to the issuer's desk", ok: true, tx: sent.sendTransactionResponse?.hash ?? null });
+    return true;
   } catch (e) {
-    log("note: could not return leftover USDC:", String(e?.message ?? e).slice(0, 160));
+    log(`note: could not return leftover USDC (try ${attempt}):`, String(e?.message ?? e).slice(0, 160));
+    return false;
   }
 }
 
