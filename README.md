@@ -16,15 +16,16 @@ Job: [`.github/workflows/proof.yml`](https://github.com/0xdopewilly/curb/blob/ma
 
 ## Totals
 
-Updated 2026-12-14 23:45 UTC.
+Updated 2026-12-15 16:15 UTC.
 
 | Runs | Passed | Full cycles proved | Exits paid | Transactions | Exit → USDC back in the pool (median) |
 |---|---|---|---|---|---|
-| 2 | 2 | 2 | 4 | 20 | 8.6 min |
+| 3 | 3 | 3 | 6 | 30 | 8.6 min |
 
 ## Runs, newest first
 
 | Run (UTC) | Result | Demo exit | Lend | Withdraw | Ticket | Hand‑off to desk | Settled and collected | Exit → home | Fund hours exit |
 |---|---|---|---|---|---|---|---|---|---|
+| [2026-12-15 16:03](https://github.com/0xdopewilly/curb/actions/runs/49583933260) | pass | [`086c265c`](https://stellar.expert/explorer/testnet/tx/086c265c7bbd610e9a51718c1bc5c0bfe5e07e02ae6ad6bdffb556ae3953d74c) | [`fb24d878`](https://stellar.expert/explorer/testnet/tx/fb24d878199d7ac498701c4b9790c610d10a2428ee0951b0c6d3f592fd133cb1) | [`c0870640`](https://stellar.expert/explorer/testnet/tx/c08706404b97c53a148b0c7771bc045b20f53b88b995b1268a5d32f4a263b22f) | #10 | [`dbea787d`](https://stellar.expert/explorer/testnet/tx/dbea787dcbd4b57bffcce1763c7b2ff14e34b129db5a14878be00d31beeaa67d) | [`95fdf51f`](https://stellar.expert/explorer/testnet/tx/95fdf51fd3de86c97d2257973f3a71334cb52d1f67a9016bd7223f10c8534b61) 10.41 USDC | 12.1 min | [`f4bb5a1a`](https://stellar.expert/explorer/testnet/tx/f4bb5a1aae404b8fd2b964abb73968377a3f35491c969f0b4310e2ec91c94ddc) |
 | [2026-12-14 23:36](https://github.com/0xdopewilly/curb/actions/runs/49421000451) | pass | [`78bb9a4f`](https://stellar.expert/explorer/testnet/tx/78bb9a4fb086a69fa8a18b649d2e36c294710a0e10a2b7741afe0c4bdc503e09) | [`95ba6114`](https://stellar.expert/explorer/testnet/tx/95ba61148027733be022d75ea2d820b1963f43f9faa6871bb87f58494902ec20) | [`364caa9c`](https://stellar.expert/explorer/testnet/tx/364caa9c9d9282bf26589c3216572519769639d585595f78c716b83e6e0cc7a4) | #9 | [`23b987b1`](https://stellar.expert/explorer/testnet/tx/23b987b1db9c16899f167ed43db61859ac702ba6fcec5ef08d5f19b7aec16260) | [`207bbd5d`](https://stellar.expert/explorer/testnet/tx/207bbd5db9760c8b3df413419e1b1653066f235784e32c593f44090f8f2b5b45) 10.41 USDC | 7.9 min | [`fec2aae0`](https://stellar.expert/explorer/testnet/tx/fec2aae0e428ef2c8da1409e4a0c15cd9dd4f8d811629f15970f659bcc22da6e) |
 | 2026-12-14 23:26 | pass | [`962289df`](https://stellar.expert/explorer/testnet/tx/962289dfc0ad12b8c0e01dc290947fd0e9ceb475d53e02ef5d8799ec7b0094b3) | [`a3eee828`](https://stellar.expert/explorer/testnet/tx/a3eee828acb19342a49c5bd7de3bf8b5c22d9a0ce3d1aae19e58c0059f919edd) | [`46efb8d0`](https://stellar.expert/explorer/testnet/tx/46efb8d0e5880f9315dac105bd1fe763806b873059d66195aec346d79ecfe7be) | #8 | [`427c5b9e`](https://stellar.expert/explorer/testnet/tx/427c5b9e2a4d8aead44167ece7b5ab1f92b6d0d9c97b59d2186caab73f0d226d) | [`f816f9e5`](https://stellar.expert/explorer/testnet/tx/f816f9e5d5abdfa22684f6e5e4e84669c80377f746b00d2c56ef05e2e200de0c) 10.41 USDC | 8.6 min | [`b0492657`](https://stellar.expert/explorer/testnet/tx/b04926574041625d20f1ff1188134f2ee77deb68861af3b78726f6a6cb28be90) |
