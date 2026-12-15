@@ -69,7 +69,7 @@ The Rust compiler is pinned ([`rust-toolchain.toml`](../rust-toolchain.toml)), s
 | Run | Caught | Hung the tests | Missed | Score |
 |---|---:|---:|---:|---:|
 | [First run](https://github.com/0xdopewilly/curb/actions/runs/49593367991) | 339 | 53 | 24 | 94.2% |
-| [After closing the gaps](https://github.com/0xdopewilly/curb/actions/runs/49598526479) | 368 | 46 | 2 | 99.5% |
+| [After closing the gaps](https://github.com/0xdopewilly/curb/actions/runs/49605873146) | 368 | 46 | 2 | 99.5% |
 
 Score = (caught + hung) / the 416 mutants that compiled. A mutant that hangs the tests counts as caught. A further 45 did not compile.
 
