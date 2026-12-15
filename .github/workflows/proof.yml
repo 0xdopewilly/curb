@@ -7,7 +7,10 @@ name: proof
 #      brand-new visitor. Exits at NAV on both clocks, lends, withdraws.
 #   2. web/e2e/cycle.mjs: follows the demo exit on-chain through the hand-off to
 #      the issuer desk and the settlement, cranking when there is work.
-#   3. Appends every transaction hash to runs.jsonl on the `proof` branch and
+#   3. web/e2e/lending.mjs: the lending demo from another fresh wallet: the
+#      YieldBlox trade replayed against two markets (one priced by a thin pair,
+#      one by Curb), then the same loan liquidated in both.
+#   4. Appends every transaction hash to runs.jsonl on the `proof` branch and
 #      rewrites that branch's README.md (web/e2e/proof-report.mjs).
 #
 # No secrets: each run makes a fresh wallet and funds it with Friendbot, and the
@@ -55,6 +58,14 @@ jobs:
           PROOF_OUT: ${{ runner.temp }}/run.json
         run: |
           if [ -f "$PROOF_OUT" ]; then node e2e/cycle.mjs; else echo "no flight record"; exit 1; fi
+      - name: lending
+        id: lending
+        continue-on-error: true
+        working-directory: web
+        env:
+          PROOF_OUT: ${{ runner.temp }}/run.json
+          DEPLOYMENT: testnet
+        run: node e2e/lending.mjs
       - uses: actions/checkout@v4
         with:
           ref: proof
@@ -78,7 +89,7 @@ jobs:
           git commit -qm "Proof run $(date -u +%FT%TZ)"
           for i in 1 2 3; do git push -q origin proof && break; sleep 5; git pull -q --rebase origin proof; done
       - name: verdict
-        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success'
+        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success' || steps.lending.outcome != 'success'
         run: |
-          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}"
+          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}, lending: ${{ steps.lending.outcome }}"
           exit 1

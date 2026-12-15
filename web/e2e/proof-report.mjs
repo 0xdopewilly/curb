@@ -19,11 +19,13 @@ const runs = readFileSync(join(dir, "runs.jsonl"), "utf8")
 const tx = (hash) => (hash ? `[\`${hash.slice(0, 8)}\`](${EXPLORER}/tx/${hash})` : "–");
 const when = (iso) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
 const step = (r, clock, re) => r.steps?.find((s) => s.clock === clock && re.test(s.label));
-const passed = (r) => r.ok && r.cycle?.ok;
+// Runs from before the lending demo (16 Dec 2026) have no `lending` part.
+const passed = (r) => r.ok && r.cycle?.ok && (!r.lending || r.lending.ok);
 
 function hashes(r) {
   const set = new Set((r.steps ?? []).filter((s) => s.ok && s.tx).map((s) => s.tx));
   for (const k of ["handoff", "collect"]) if (r.cycle?.[k]?.by === "this proof run") set.add(r.cycle[k].tx);
+  for (const s of r.lending?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
   return set;
 }
 
@@ -35,11 +37,19 @@ const exits = runs.reduce((n, r) => n + (r.steps ?? []).filter((s) => s.ok && /^
 const mins = cycles.map((r) => r.cycle.minutes).sort((a, b) => a - b);
 const median = mins.length ? mins[Math.floor(mins.length / 2)] : null;
 const updated = new Date().toISOString();
+const lent = runs.filter((r) => r.lending?.ok);
+const usd = (x) => (x == null ? "–" : (Number(x) / 1e7).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const px = (x) => (Number(x) / 1e14).toFixed(2);
+const curbLiquidations = lent.length;
+const curbBadDebt = lent.reduce((n, r) => n + Number(r.lending.loan?.curb?.bad_debt ?? 0), 0);
+const ltx = (r, re) => r.lending?.steps?.find((s) => re.test(s.label))?.tx;
 
 function result(r) {
   if (passed(r)) return "pass";
   const bad = (r.steps ?? []).find((s) => !s.ok);
-  const why = bad ? `${bad.label}: ${bad.msg}` : r.error ?? r.cycle?.error ?? "incomplete";
+  const why = bad
+    ? `${bad.label}: ${bad.msg}`
+    : r.error ?? r.cycle?.error ?? (r.lending && !r.lending.ok ? `lending: ${r.lending.error}` : "incomplete");
   return `FAIL · ${why.replace(/\|/g, "/").slice(0, 70)}`;
 }
 
@@ -60,6 +70,19 @@ const rows = runs.slice(0, 240).map((r) => {
   return `| ${cells.join(" | ")} |`;
 });
 
+const lendingRows = lent.slice(0, 240).map((r) => {
+  const { replay: p, loan } = r.lending;
+  const cells = [
+    r.actions ? `[${when(r.started)}](${r.actions})` : when(r.started),
+    `${px(p.spotBefore)} → ${px(p.spotAfter)} (${Math.round(Number(p.spotAfter) / Number(p.spotBefore))}×) ${tx(ltx(r, /^Replay: buy/))}`,
+    `${usd(p.lent)} ${tx(ltx(r, /^Replay: borrow/))}`,
+    `limit ${usd(p.curbLimit)}, refused`,
+    `${usd(loan.curb.repaid)} of ${usd(loan.curb.borrowed)}, bad debt ${usd(loan.curb.bad_debt)} ${tx(ltx(r, /^Liquidate through Curb/))}`,
+    `${usd(loan.dex.repaid)} of ${usd(loan.dex.borrowed)}, bad debt ${usd(loan.dex.bad_debt)} ${tx(ltx(r, /^Liquidate into/))}`,
+  ];
+  return `| ${cells.join(" | ")} |`;
+});
+
 const md = `# Curb · hourly on‑chain proof
 
 Every hour a scheduled job opens the live app, [curb-exit.vercel.app](https://curb-exit.vercel.app), in a headless browser as a brand‑new visitor and uses it for real on Stellar testnet. Every row below is a set of real, signed transactions you can open on stellar.expert.
@@ -71,10 +94,11 @@ Every hour a scheduled job opens the live app, [curb-exit.vercel.app](https://cu
 3. **Lends** that USDC to the pool, then **withdraws** it.
 4. Switches to the **Fund hours** clock in place and **exits 10 TBILL‑D** there too. Those shares wait in the pool for the next weekly window.
 5. Follows the demo exit on‑chain until it is home: the pool **hands the shares to the issuer desk**, which strikes a ticket at NAV; five minutes later the ticket **settles** and a crank **collects the USDC** back into the pool. The job cranks itself when there is work (anyone may). When the keeper got there first, the row says so.
+6. Runs the **lending demo** from another fresh wallet ([\`web/e2e/lending.mjs\`](${REPO}/blob/main/web/e2e/lending.mjs)): two lending markets with the same code and parameters, one priced by a thin trading pair and one priced by Curb. It **replays the YieldBlox trade** (95 USDC moves the pair about a hundredfold; the pair‑priced market lends against it, the Curb‑priced market refuses), unwinds it, then opens **the same loan in both markets** and liquidates both once interest takes them past their limit.
 
 The fund and its issuer desk are declared mocks (see [Real and mock](${REPO}#real-and-mock)). The pool, the NAV feed, USDC and every transaction are real.
 
-Job: [\`.github/workflows/proof.yml\`](${REPO}/blob/main/.github/workflows/proof.yml) · scripts: [\`web/e2e/flight.mjs\`](${REPO}/blob/main/web/e2e/flight.mjs), [\`web/e2e/cycle.mjs\`](${REPO}/blob/main/web/e2e/cycle.mjs) · raw log: [\`runs.jsonl\`](runs.jsonl)
+Job: [\`.github/workflows/proof.yml\`](${REPO}/blob/main/.github/workflows/proof.yml) · scripts: [\`web/e2e/flight.mjs\`](${REPO}/blob/main/web/e2e/flight.mjs), [\`web/e2e/cycle.mjs\`](${REPO}/blob/main/web/e2e/cycle.mjs), [\`web/e2e/lending.mjs\`](${REPO}/blob/main/web/e2e/lending.mjs) · raw log: [\`runs.jsonl\`](runs.jsonl)
 
 ## Totals
 
@@ -84,12 +108,24 @@ Updated ${when(updated)} UTC.
 |---|---|---|---|---|---|
 | ${total} | ${good} | ${cycles.length} | ${exits} | ${txCount} | ${median != null ? `${median} min` : "–"} |
 
+| Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
+|---|---|---|---|
+| ${curbLiquidations} | ${usd(curbBadDebt)} USDC | ${lent.length} | ${usd(lent.reduce((n, r) => n + Number(r.lending.loan?.dex?.bad_debt ?? 0), 0))} USDC |
+
 ## Runs, newest first
 
 | Run (UTC) | Result | Demo exit | Lend | Withdraw | Ticket | Hand‑off to desk | Settled and collected | Exit → home | Fund hours exit |
 |---|---|---|---|---|---|---|---|---|---|
 ${rows.join("\n")}
-${runs.length > 240 ? `\nOlder runs are in [\`runs.jsonl\`](runs.jsonl).\n` : ""}`;
+${runs.length > 240 ? `\nOlder runs are in [\`runs.jsonl\`](runs.jsonl).\n` : ""}
+## Lending demo, newest first
+
+Amounts in USDC. Both markets lend at 90% of collateral value, pay a 1% liquidation bonus and charge 8% a year; only the price source differs.
+
+| Run (UTC) | Replay: pair price | Pair‑priced market lent | Curb‑priced market | Same loan, liquidated through Curb | Same loan, liquidated into the pair |
+|---|---|---|---|---|---|
+${lendingRows.join("\n") || "| – | no lending runs yet | | | | |"}
+`;
 
 writeFileSync(join(dir, "README.md"), md);
 writeFileSync(
@@ -104,6 +140,14 @@ writeFileSync(
       transactions: txCount,
       medianMinutes: median,
       last: runs[0] && { started: runs[0].started, ok: passed(runs[0]), actions: runs[0].actions ?? null },
+      lending: lent[0] && {
+        started: lent[0].started,
+        actions: lent[0].actions ?? null,
+        replay: lent[0].lending.replay,
+        loan: lent[0].lending.loan,
+        steps: lent[0].lending.steps,
+        runs: lent.length,
+      },
     },
     null,
     2,
