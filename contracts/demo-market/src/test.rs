@@ -675,6 +675,198 @@ fn limits_up_to_their_caps_are_accepted() {
     );
 }
 
+// ----------------------------------------------------- limits and lifetimes
+
+/// How many SAC `transfer` events of zero `token` has emitted. A market that
+/// owes nothing should move nothing.
+fn zero_transfers(env: &Env, token: &Address) -> usize {
+    use soroban_sdk::testutils::Events as _;
+    use soroban_sdk::xdr::{ContractEventBody, ScVal};
+    let is = |v: &ScVal, name: &[u8]| matches!(v, ScVal::Symbol(s) if s.0.as_slice() == name);
+    let zero = |v: &ScVal| matches!(v, ScVal::I128(p) if p.hi == 0 && p.lo == 0);
+    env.events()
+        .all()
+        .filter_by_contract(token)
+        .events()
+        .iter()
+        .filter(|e| {
+            let ContractEventBody::V0(b) = &e.body;
+            let amount_is_zero = match &b.data {
+                ScVal::Map(Some(m)) => m.iter().any(|kv| is(&kv.key, b"amount") && zero(&kv.val)),
+                v => zero(v),
+            };
+            b.topics.first().is_some_and(|t| is(t, b"transfer")) && amount_is_zero
+        })
+        .count()
+}
+
+#[test]
+fn liquidations_move_only_what_they_owe() {
+    let f = Fixture::new();
+    // Into the pair: everything is sold and nothing is left for a bonus or a
+    // refund, so neither is paid.
+    let (b, _) = f.borrower_at_limit(&f.dex, 100 * UNIT);
+    f.later(60);
+    let liq = f.dex.liquidate(&f.admin, &b);
+    assert!(liq.bad_debt > 0 && liq.bonus == 0 && liq.refund == 0);
+    assert_eq!(zero_transfers(&f.env, &f.usdc.address), 0);
+}
+
+#[test]
+fn repaying_or_covering_nothing_moves_nothing() {
+    let f = Fixture::new();
+    let payer = Address::generate(&f.env);
+    f.usdc_sac.mint(&payer, &(100 * UNIT));
+    let b = f.holder();
+    f.curb.deposit(&b, &(10 * UNIT));
+    assert_eq!(f.curb.repay(&payer, &b, &(5 * UNIT)), 0);
+    assert_eq!(zero_transfers(&f.env, &f.usdc.address), 0);
+    assert_eq!(f.curb.cover(&payer, &(5 * UNIT)), 0);
+    assert_eq!(zero_transfers(&f.env, &f.usdc.address), 0);
+    assert_eq!(f.usdc.balance(&payer), 100 * UNIT);
+}
+
+#[test]
+fn a_withdrawal_may_leave_the_loan_exactly_at_its_limit() {
+    let f = Fixture::new();
+    let b = f.holder();
+    f.curb.deposit(&b, &(100 * UNIT));
+    // The most 90 shares support, borrowed against 100.
+    f.curb
+        .borrow(&b, &(price_of(90 * UNIT, NAV) * 9_000 / 10_000));
+    f.curb.withdraw(&b, &(10 * UNIT));
+    let loan = f.curb.loan(&b);
+    assert_eq!(loan.debt, loan.limit);
+    assert!(!loan.liquidatable);
+    // One more stroop of shares and it would be over.
+    assert_eq!(
+        f.curb.try_withdraw(&b, &1),
+        Err(Ok(Error::OverLimit.into()))
+    );
+}
+
+#[test]
+fn a_worthless_pair_halts_the_market_priced_by_it() {
+    let f = Fixture::new();
+    let (b, _) = f.borrower_at_limit(&f.dex, 10 * UNIT);
+    // So many shares against one stroop of USDC that the spot price reads 0.
+    StellarAssetClient::new(&f.env, &f.fund.address).mint(&f.admin, &(2 * ONE));
+    f.pair.reset(&(2 * ONE), &1);
+    assert_eq!(f.pair.spot(), 0);
+    assert!(!f.dex.price().usable);
+    f.later(60);
+    assert_eq!(
+        f.dex.try_liquidate(&f.admin, &b),
+        Err(Ok(Error::PriceHalted.into()))
+    );
+    assert_eq!(f.dex.try_borrow(&b, &1), Err(Ok(Error::PriceHalted.into())));
+    // The borrower can still pay back.
+    f.usdc_sac.mint(&b, &UNIT);
+    let owed = f.dex.loan(&b).debt;
+    assert_eq!(f.dex.repay(&b, &b, &owed), owed);
+}
+
+#[test]
+fn an_empty_position_leaves_no_storage_behind() {
+    let f = Fixture::new();
+    let b = f.holder();
+    let stored = || {
+        f.env.as_contract(&f.curb.address, || {
+            f.env
+                .storage()
+                .persistent()
+                .has(&DataKey::Position(b.clone()))
+        })
+    };
+    f.curb.deposit(&b, &(10 * UNIT));
+    assert!(stored());
+    f.curb.withdraw(&b, &(10 * UNIT));
+    assert!(!stored());
+}
+
+#[test]
+fn the_market_keeps_itself_and_its_loans_alive_for_sixty_days() {
+    use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
+    const DAY: u32 = 17_280; // ledgers
+    let f = Fixture::new();
+    let b = f.holder();
+    let ttl = || {
+        f.env
+            .as_contract(&f.curb.address, || f.env.storage().instance().get_ttl())
+    };
+    let position = || {
+        f.env.as_contract(&f.curb.address, || {
+            f.env
+                .storage()
+                .persistent()
+                .get_ttl(&DataKey::Position(b.clone()))
+        })
+    };
+    f.curb.deposit(&b, &(10 * UNIT));
+    assert_eq!(ttl(), 60 * DAY);
+    assert_eq!(position(), 60 * DAY);
+
+    f.env
+        .ledger()
+        .set_sequence_number(f.env.ledger().sequence() + 2 * DAY);
+    assert_eq!(ttl(), 58 * DAY);
+    f.curb.deposit(&b, &UNIT);
+    assert_eq!(ttl(), 60 * DAY);
+    assert_eq!(position(), 60 * DAY);
+}
+
+fn market_with(f: &Fixture, params: Params) -> Address {
+    f.env.register(
+        LendingMarket,
+        (
+            &f.admin,
+            &f.usdc.address,
+            &f.fund.address,
+            Pricing::Curb(f.pool.address.clone()),
+            params,
+        ),
+    )
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #6)")]
+fn a_bonus_over_the_cap_is_refused() {
+    let f = Fixture::new();
+    market_with(
+        &f,
+        Params {
+            liquidation_bonus_bps: MAX_BONUS_BPS + 1,
+            ..params()
+        },
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #6)")]
+fn a_rate_over_the_cap_is_refused() {
+    let f = Fixture::new();
+    market_with(
+        &f,
+        Params {
+            rate_bps: MAX_RATE_BPS + 1,
+            ..params()
+        },
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #6)")]
+fn a_zero_collateral_factor_is_refused() {
+    let f = Fixture::new();
+    market_with(
+        &f,
+        Params {
+            collateral_factor_bps: 0,
+            ..params()
+        },
+    );
+}
+
 // ---------------------------------------------------------------- property
 
 #[derive(Clone, Debug)]

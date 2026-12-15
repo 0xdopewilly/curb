@@ -12,3 +12,32 @@ contracts/pool/src/lib.rs:444:45: replace && with || in CurbPool::crank
 # also ask with zero shares; the desk refuses a non-positive request
 # (rejects_non_positive_requests), so nothing changes.
 contracts/pool/src/lib.rs:459:17: replace > with >= in CurbPool::crank
+
+# The lending demo.
+
+# A shortfall of zero adds zero to a bad-debt total the constructor already
+# set, so >= writes back the same number.
+contracts/demo-market/src/lib.rs:457:22: replace > with >= in LendingMarket::liquidate
+
+# Curb's pre-flight says Go only with a NAV it can read, and the feed refuses
+# prints of zero or less (rejects_impossible_prints), so a Go NAV is always
+# positive and the second check cannot decide anything.
+contracts/demo-market/src/lib.rs:594:61: replace > with >= in price
+
+# The cap on the fee used to size a sale to Curb never binds: the pool bounds
+# its base fee at 1% and its slope at 10%, so the highest fee is 110,000 ppm,
+# far under PPM - 1, PPM + 1 or PPM / 1.
+contracts/demo-market/src/lib.rs:642:63: replace - with + in shares_to_sell
+contracts/demo-market/src/lib.rs:642:63: replace - with / in shares_to_sell
+
+# Interest is debt x rate x elapsed, rounded up. With no debt or no time
+# elapsed it is zero, so taking the branch more often adds nothing.
+contracts/demo-market/src/lib.rs:696:15: replace > with >= in accrued
+contracts/demo-market/src/lib.rs:696:19: replace && with || in accrued
+contracts/demo-market/src/lib.rs:696:30: replace > with >= in accrued
+
+# Asking for at least as much USDC as the pair holds: with && the call goes on,
+# but the next line divides by usdc - target, which is zero or less, and
+# mul_div_ceil returns None for that, so the answer is still None. A pair can
+# never hold zero shares (reset refuses it and a trade cannot empty it).
+contracts/demo-pair/src/lib.rs:177:48: replace || with && in ThinPair::shares_to_raise
