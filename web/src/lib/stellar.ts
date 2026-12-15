@@ -2,6 +2,8 @@ import { Asset, Horizon, rpc, TransactionBuilder, type xdr } from "@stellar/stel
 import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { Client as DeskClient } from "../contracts/desk";
 import { Client as FeedClient } from "../contracts/feed";
+import { Client as MarketClient } from "../contracts/market";
+import { Client as PairClient } from "../contracts/pair";
 import { Client as PoolClient } from "../contracts/pool";
 import { deployment, network, type Deployment } from "../config";
 
@@ -46,6 +48,32 @@ export function clients(signer: Signer, d: Deployment = deployment) {
   return {
     pool: new PoolClient(options(d.pool, signer)),
     desk: new DeskClient(options(d.desk, signer)),
+  };
+}
+
+type LendingClients = { pair: PairClient; dex: MarketClient; curb: MarketClient };
+const lendingReaders = new Map<string, LendingClients>();
+
+/** Read-only clients for a deployment's lending demo, or null if it has none. */
+export function readLending(d: Deployment = deployment): LendingClients | null {
+  const l = d.lending;
+  if (!l) return null;
+  let r = lendingReaders.get(l.pair);
+  if (!r) {
+    r = { pair: new PairClient(options(l.pair)), dex: new MarketClient(options(l.dex)), curb: new MarketClient(options(l.curb)) };
+    lendingReaders.set(l.pair, r);
+  }
+  return r;
+}
+
+/** Signing clients for the lending demo on screen. */
+export function lendingClients(signer: Signer, d: Deployment = deployment): LendingClients | null {
+  const l = d.lending;
+  if (!l) return null;
+  return {
+    pair: new PairClient(options(l.pair, signer)),
+    dex: new MarketClient(options(l.dex, signer)),
+    curb: new MarketClient(options(l.curb, signer)),
   };
 }
 

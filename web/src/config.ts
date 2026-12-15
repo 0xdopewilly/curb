@@ -16,6 +16,17 @@ export interface Deployment {
   deployedAt: string;
   /** A ledger just before the deployment: where event history starts. */
   startLedger: number;
+  /** The lending demo (scripts/deploy-markets.sh), when deployed. */
+  lending?: {
+    /** The thin pair (DEMO). */
+    pair: string;
+    /** The market priced by the pair. */
+    dex: string;
+    /** The market priced by Curb. */
+    curb: string;
+    pairAdmin: string;
+    startLedger: number;
+  };
 }
 
 const deployments = import.meta.glob<Deployment>("../../deployments/*.json", {
@@ -99,6 +110,7 @@ export const links = {
   repo: "https://github.com/0xdopewilly/curb",
   runIt: "https://github.com/0xdopewilly/curb#run-it-yourself",
   proof: "https://github.com/0xdopewilly/curb/tree/proof",
+  proofStatus: "https://raw.githubusercontent.com/0xdopewilly/curb/proof/status.json",
 };
 
 /** Shown on the fund token everywhere, e.g. TBILL‑D: it is a demo, not a security. */

@@ -21,13 +21,31 @@ const DESK: Record<number, string> = {
   11: "The demo faucet is off.",
 };
 
-export function explain(err: unknown, contract: "pool" | "desk" = "pool"): string {
+const MARKET: Record<number, string> = {
+  1: "Enter an amount above zero.",
+  2: "That is more than the collateral allows.",
+  3: "That loan is within its limit, so it cannot be liquidated.",
+  4: "Curb’s NAV guard is on hold, so this market will not lend or liquidate until the NAV checks out.",
+  5: "The market does not hold that much USDC to lend right now.",
+  8: "The collateral could not be sold: the Curb pool did not hold enough free USDC.",
+  9: "You have not posted that many shares.",
+};
+
+const PAIR: Record<number, string> = {
+  1: "Enter an amount above zero.",
+  2: "The pair’s price moved while you were signing. Try again.",
+  3: "That trade would empty the pair.",
+};
+
+const MAPS = { pool: POOL, desk: DESK, market: MARKET, pair: PAIR };
+
+export function explain(err: unknown, contract: keyof typeof MAPS = "pool"): string {
   const text = err instanceof Error ? err.message : String(err);
   if (/reject|denied|declined|cancel/i.test(text)) return "You declined in your wallet.";
   const m = /Error\(Contract, #(\d+)\)/.exec(text);
   if (m) {
     const code = Number(m[1]);
-    const known = (contract === "pool" ? POOL : DESK)[code];
+    const known = MAPS[contract][code];
     if (known) return known;
     if (code === 13) return "Your wallet is not approved to hold the fund token yet.";
     return `The contract refused (error ${code}).`;

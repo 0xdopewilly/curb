@@ -1,0 +1,542 @@
+/* Collateral at NAV: the lending demo page.
+   The pair side borrows the app's warning orange; Curb's side its yellow. */
+
+:root,
+[data-theme="night"] {
+  --pair: #ff5a1f;
+  --pair-soft: rgba(255, 90, 31, 0.14);
+  --pair-glow: rgba(255, 90, 31, 0.38);
+  --curb-soft: rgba(253, 218, 36, 0.1);
+}
+[data-theme="day"] {
+  --pair: #c83a08;
+  --pair-soft: rgba(200, 58, 8, 0.08);
+  --pair-glow: rgba(200, 58, 8, 0.22);
+  --curb-soft: rgba(253, 218, 36, 0.2);
+}
+
+/* ------------------------------------------------------------------ duel */
+
+.duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  margin-bottom: 24px;
+}
+
+.duel-side {
+  position: relative;
+  overflow: hidden;
+  gap: 22px;
+}
+.duel-side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.duel-side.pair::before {
+  background: radial-gradient(90% 70% at 0% 0%, var(--pair-soft), transparent 70%);
+}
+.duel-side.curb::before {
+  background: radial-gradient(90% 70% at 100% 0%, var(--curb-soft), transparent 70%);
+}
+.duel-side > * {
+  position: relative;
+}
+
+.duel-tag {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.duel-side.pair .duel-tag {
+  color: var(--pair);
+}
+.duel-side.curb .duel-tag {
+  color: var(--accent-ink);
+}
+
+.duel-guard {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.duel-guard i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.duel-guard.ok {
+  color: var(--accent-ink);
+}
+.duel-guard.ok i {
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--glow-y);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.duel-guard.hold {
+  color: var(--red);
+}
+.duel-guard.hold i {
+  background: var(--red);
+}
+.duel-guard.none {
+  opacity: 0.8;
+}
+
+.duel-price,
+.duel-depth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.duel-price .k,
+.duel-depth .k,
+.duel-facts .k,
+.replay-proof .k,
+.result .k {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.duel-depth .k {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.duel-depth .k span:last-child {
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.duel-price .v {
+  font-size: clamp(34px, 4.6vw, 54px);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+.duel-side.pair .duel-price .v {
+  color: var(--pair);
+  text-shadow: 0 0 28px var(--pair-glow);
+}
+.duel-side.curb .duel-price .v {
+  color: var(--accent-ink);
+  text-shadow: 0 0 28px var(--glow-accent);
+}
+.duel-price .u,
+.duel-depth .u {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.depth-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  border: 1px solid var(--line-2);
+  overflow: hidden;
+}
+.depth-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--f, 0));
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: inherit;
+}
+.duel-side.pair .depth-bar i {
+  background: var(--pair);
+  box-shadow: 0 0 12px var(--pair-glow);
+}
+.duel-side.curb .depth-bar i {
+  background: linear-gradient(90deg, rgba(253, 218, 36, 0.55), var(--accent));
+  box-shadow: 0 0 14px var(--glow-y);
+}
+
+.duel-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  font-size: 13px;
+  border-top: 1px solid var(--line-2);
+  padding-top: 16px;
+}
+.duel-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bad {
+  color: var(--pair);
+  font-weight: 500;
+}
+
+.duel-mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  position: relative;
+}
+.duel-mid::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--line-3), transparent);
+}
+.duel-mid span {
+  position: relative;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 4px 6px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.duel-mid span.hi {
+  color: var(--accent-ink);
+}
+
+/* ---------------------------------------------------------------- replay */
+
+.collateral-grid {
+  align-items: stretch;
+}
+.collateral-grid > * > .card {
+  height: 100%;
+}
+
+.replay-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: center;
+}
+.spike {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.spike .grid {
+  stroke: var(--line-2);
+  stroke-dasharray: 2 4;
+}
+.spike .tick,
+.spike .axis {
+  fill: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.spike .bar {
+  transition: y 0.6s cubic-bezier(0.22, 1, 0.36, 1), height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.spike .bar.pair {
+  fill: var(--pair);
+  filter: drop-shadow(0 0 12px var(--pair-glow));
+}
+.spike .bar.curb {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 8px var(--glow-y));
+}
+.spike .lbl {
+  font-size: 18px;
+  transition: y 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.spike .lbl.pair {
+  fill: var(--pair);
+}
+.spike .lbl.curb {
+  fill: var(--accent-ink);
+}
+
+.replay-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.replay-side .scrub {
+  accent-color: var(--pair);
+}
+.replay-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+.replay-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.replay-facts .k {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.replay-facts .big {
+  font-family: Michroma, sans-serif;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.replay-facts .pair .big {
+  color: var(--pair);
+}
+.replay-facts .curb .big {
+  color: var(--accent-ink);
+}
+
+.replay-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line-2);
+  padding-top: 16px;
+}
+.replay-proof .txs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.replay-proof a,
+.result a.tx {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12px;
+}
+.replay-proof a:hover,
+.result a.tx:hover {
+  color: var(--accent-ink);
+}
+
+/* ------------------------------------------------------------------- lab */
+
+.lab-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 12.5px;
+}
+.lab-steps li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--chip);
+  color: var(--ink-2);
+  transition: background-color 0.3s, color 0.3s;
+}
+.lab-steps .dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line-3);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--muted);
+}
+.lab-steps li.run {
+  background: transparent;
+  color: var(--ink);
+}
+.lab-steps li.run .dot {
+  border-color: var(--lilac);
+  box-shadow: 0 0 0 3px rgba(183, 172, 232, 0.2);
+  animation: next-pulse 1.4s ease-in-out infinite;
+}
+.lab-steps li.done {
+  color: var(--ink);
+}
+.lab-steps li.done .dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.lab-steps li.fail .dot {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.lab-steps .n {
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: right;
+}
+.lab-steps .n a {
+  color: inherit;
+  text-decoration: none;
+}
+.lab-steps .n a:hover {
+  color: var(--accent-ink);
+}
+
+.results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.result {
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.result.curb {
+  border-color: var(--accent);
+  background: radial-gradient(120% 90% at 100% 0%, var(--glow-accent), transparent 60%);
+}
+.result.pair {
+  border-color: var(--pair);
+  background: radial-gradient(120% 90% at 0% 0%, var(--pair-soft), transparent 60%);
+  animation-delay: 0.12s;
+}
+.result .big {
+  font-size: 40px;
+  line-height: 1.05;
+}
+.result.curb .big {
+  color: var(--accent-ink);
+}
+.result.pair .big {
+  color: var(--pair);
+}
+.result .u {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.result .duel-facts {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 12px;
+}
+.loan-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--chip);
+}
+.loan-bar i {
+  display: block;
+  min-width: 0;
+  transform-origin: left;
+  animation: grow-x 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.loan-bar .repaid {
+  background: var(--accent);
+}
+.loan-bar .lost {
+  background: repeating-linear-gradient(135deg, var(--pair) 0 4px, transparent 4px 7px);
+  animation-delay: 0.25s;
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* --------------------------------------------------------------- plug in */
+
+.plug-card .how code {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.92em;
+  color: var(--accent-ink);
+}
+.code {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--field);
+  border: 1px solid var(--line-2);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.feed-row.tone-red > span:first-child::before {
+  background: var(--pair);
+  box-shadow: 0 0 8px var(--pair-glow);
+}
+
+/* ---------------------------------------------------------------- narrow */
+
+@media (max-width: 980px) {
+  .duel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .duel-mid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0;
+  }
+  .duel-mid::before {
+    display: none;
+  }
+  .duel-mid span {
+    writing-mode: initial;
+    transform: none;
+  }
+  .replay-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .depth-bar i,
+  .spike .bar,
+  .spike .lbl,
+  .loan-bar i,
+  .result {
+    transition: none;
+    animation: none;
+  }
+}
+
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.earlier .k {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}

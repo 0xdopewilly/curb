@@ -10,7 +10,10 @@ name: proof
 #   3. web/e2e/lending.mjs: the lending demo from another fresh wallet: the
 #      YieldBlox trade replayed against two markets (one priced by a thin pair,
 #      one by Curb), then the same loan liquidated in both.
-#   4. Appends every transaction hash to runs.jsonl on the `proof` branch and
+#   4. web/e2e/flight.mjs (FLOW=collateral): the live app's Collateral page in a
+#      headless browser, one more fresh wallet: "Liquidate it yourself", the same
+#      loan in both markets on the 10-minute demo clock, then tidied up.
+#   5. Appends every transaction hash to runs.jsonl on the `proof` branch and
 #      rewrites that branch's README.md (web/e2e/proof-report.mjs).
 #
 # No secrets: each run makes a fresh wallet and funds it with Friendbot, and the
@@ -66,6 +69,16 @@ jobs:
           PROOF_OUT: ${{ runner.temp }}/run.json
           DEPLOYMENT: testnet
         run: node e2e/lending.mjs
+      - name: page
+        id: page
+        continue-on-error: true
+        working-directory: web
+        env:
+          BASE: https://curb-exit.vercel.app
+          FLOW: collateral
+          PROOF_OUT: ${{ runner.temp }}/page.json
+          CHROME: /usr/bin/google-chrome
+        run: node e2e/flight.mjs
       - uses: actions/checkout@v4
         with:
           ref: proof
@@ -73,9 +86,13 @@ jobs:
       - name: record
         env:
           RUN: ${{ runner.temp }}/run.json
+          PAGE: ${{ runner.temp }}/page.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           cd proof-log
+          if [ -f "$RUN" ] && [ -f "$PAGE" ]; then
+            jq -s '.[0] + {page: .[1]}' "$RUN" "$PAGE" > "$RUN.merged" && mv "$RUN.merged" "$RUN"
+          fi
           if [ -f "$RUN" ]; then
             jq -c --arg url "$RUN_URL" '. + {actions: $url}' "$RUN" >> runs.jsonl
           else
@@ -89,7 +106,7 @@ jobs:
           git commit -qm "Proof run $(date -u +%FT%TZ)"
           for i in 1 2 3; do git push -q origin proof && break; sleep 5; git pull -q --rebase origin proof; done
       - name: verdict
-        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success' || steps.lending.outcome != 'success'
+        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success' || steps.lending.outcome != 'success' || steps.page.outcome != 'success'
         run: |
-          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}, lending: ${{ steps.lending.outcome }}"
+          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}, lending: ${{ steps.lending.outcome }}, page: ${{ steps.page.outcome }}"
           exit 1

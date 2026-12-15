@@ -14,7 +14,7 @@ export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit
  * dropped connection, a node that has not seen the account yet, or a cut-off
  * response. Nothing is signed or sent here, so a retry cannot double a write.
  */
-async function prepare<T>(build: () => Promise<T>): Promise<T> {
+export async function prepare<T>(build: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await build();

@@ -7,7 +7,13 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../..");
 const wasm = join(root, "target/wasm32v1-none/release");
-const contracts = { pool: "curb_pool", desk: "curb_issuer_desk", feed: "curb_nav_feed" };
+const contracts = {
+  pool: "curb_pool",
+  desk: "curb_issuer_desk",
+  feed: "curb_nav_feed",
+  pair: "curb_demo_pair",
+  market: "curb_demo_market",
+};
 
 for (const [name, crate] of Object.entries(contracts)) {
   // The generator wants to create its output directory itself.

@@ -14,9 +14,15 @@
 // place and exit SIZE shares on the Fund hours pool too. e2e/cycle.mjs then follows
 // the demo exit through hand-off and settlement.
 //
+// FLOW=collateral, the lending demo page (/collateral) on the 10-minute demo clock:
+// set up, then "Liquidate it yourself": the same loan in the market priced by the
+// thin pair and the market priced by Curb, both liquidated, then tidied up. Passes
+// when Curb's liquidation repays in full and the pair's books bad debt.
+//
 // PROOF_OUT=<file> writes every step and its transaction hash as JSON.
 // Both flows move between pages through the nav, the way a visitor would.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { contract, Keypair, Networks } from "@stellar/stellar-sdk";
 import puppeteer from "puppeteer-core";
 
 const BASE = process.env.BASE ?? "http://localhost:5173";
@@ -30,8 +36,8 @@ const page = await browser.newPage();
 const pageErrors = [];
 page.on("pageerror", (e) => pageErrors.push(e.message));
 await page.setViewport({ width: 1440, height: 900 });
-const start = FLOW === "proof" ? "/exit?clock=rapid" : "/lend?clock=rapid";
-await page.goto(`${BASE}${start}`, { waitUntil: "networkidle0", timeout: 60_000 }).catch(() => {});
+const start = { proof: "/exit", collateral: "/collateral" }[FLOW] ?? "/lend";
+await page.goto(`${BASE}${start}?clock=rapid`, { waitUntil: "networkidle0", timeout: 60_000 }).catch(() => {});
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(5)}s]`, ...a);
@@ -139,7 +145,77 @@ const FUEL = "#fuel .go-btn";
 const EXIT = "#window .go-btn:not(a)";
 const EXIT_IN = '#window input[aria-label="Fund shares to exit"]';
 
-if (FLOW === "proof") {
+/** Runs the lab on /collateral and reads its own step list and results. */
+async function lab() {
+  const LAB = ".lab-card .go-btn";
+  await setUp(LAB, /^Open the same loan|^Run it again/);
+  if (failures) return;
+  const where = await clock();
+  await page.click(LAB);
+  log("lab started");
+  const end = Date.now() + 5 * 60_000;
+  let state = null;
+  while (Date.now() < end) {
+    state = await page.evaluate(() => ({
+      steps: [...document.querySelectorAll(".lab-steps li")].map((li) => ({
+        state: li.className,
+        label: li.querySelector(".t")?.textContent.trim(),
+        msg: li.querySelector(".n")?.textContent.trim(),
+        tx: li.querySelector(".n a")?.href ?? null,
+      })),
+      error: document.querySelector(".lab-card .note.err")?.textContent ?? null,
+      results: [...document.querySelectorAll(".lab-card > .results .result")].map((r) => ({
+        side: r.classList.contains("curb") ? "curb" : "pair",
+        recovered: (r.querySelector(".big .sr-only") ?? r.querySelector(".big"))?.textContent.trim(),
+        bad: r.querySelector("b")?.textContent.trim(),
+      })),
+    }));
+    if (state.error || (state.steps.length && state.steps.every((s) => s.state === "done"))) break;
+    await sleep(1_500);
+  }
+  for (const s of state?.steps ?? []) {
+    const ok = s.state === "done";
+    log(`${ok ? "ok  " : "FAIL"} ${s.label} -> ${s.msg ?? s.state}`);
+    proof.steps.push({ clock: where, label: s.label, ok, msg: s.msg, tx: s.tx?.match(/\/tx\/([0-9a-f]{64})/)?.[1] ?? null });
+    if (!ok) failures++;
+  }
+  if (state?.error) log("FAIL", state.error);
+  const curb = state?.results.find((r) => r.side === "curb");
+  const pair = state?.results.find((r) => r.side === "pair");
+  log("results", JSON.stringify(state?.results));
+  if (curb?.recovered !== "100%" || curb?.bad !== "0.00") {
+    log("FAIL Curb's liquidation did not repay in full");
+    failures++;
+  }
+  if (!pair || pair.bad === "0.00") {
+    log("FAIL the pair's liquidation booked no bad debt");
+    failures++;
+  }
+  await giveBack();
+}
+
+/** Sends the test wallet's leftover USDC back to the desk that pays the run's redemptions. The key never leaves this process. */
+async function giveBack() {
+  try {
+    const dep = JSON.parse(readFileSync(new URL("../../deployments/testnet-rapid.json", import.meta.url), "utf8"));
+    const secret = await page.evaluate(() => localStorage.getItem("curb.burner"));
+    if (!secret) return;
+    const kp = Keypair.fromSecret(secret);
+    const opts = { rpcUrl: "https://soroban-testnet.stellar.org", networkPassphrase: Networks.TESTNET, publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, Networks.TESTNET) };
+    const usdc = await contract.Client.from({ ...opts, contractId: dep.usdc.contract });
+    const cash = (await usdc.balance({ id: kp.publicKey() })).result;
+    if (cash <= 0n) return;
+    const sent = await (await usdc.transfer({ from: kp.publicKey(), to: dep.desk, amount: cash })).signAndSend();
+    log(`ok   returned ${(Number(cash) / 1e7).toFixed(2)} USDC to the desk`);
+    proof.steps.push({ clock: await clock(), label: "Return leftover USDC to the issuer's desk", ok: true, tx: sent.sendTransactionResponse?.hash ?? null });
+  } catch (e) {
+    log("note: could not return leftover USDC:", String(e?.message ?? e).slice(0, 160));
+  }
+}
+
+if (FLOW === "collateral") {
+  await lab();
+} else if (FLOW === "proof") {
   await setUp(EXIT, /^Escape now|^Enter shares|^You hold/);
   await type(EXIT_IN, SIZE);
   await step(EXIT, /^Escape now/, /Escaped/);

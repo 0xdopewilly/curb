@@ -19,13 +19,14 @@ const runs = readFileSync(join(dir, "runs.jsonl"), "utf8")
 const tx = (hash) => (hash ? `[\`${hash.slice(0, 8)}\`](${EXPLORER}/tx/${hash})` : "–");
 const when = (iso) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
 const step = (r, clock, re) => r.steps?.find((s) => s.clock === clock && re.test(s.label));
-// Runs from before the lending demo (16 Dec 2026) have no `lending` part.
-const passed = (r) => r.ok && r.cycle?.ok && (!r.lending || r.lending.ok);
+// Runs from before the lending demo (15 Dec 2026) have no `lending` or `page` part.
+const passed = (r) => r.ok && r.cycle?.ok && (!r.lending || r.lending.ok) && (!r.page || r.page.ok);
 
 function hashes(r) {
   const set = new Set((r.steps ?? []).filter((s) => s.ok && s.tx).map((s) => s.tx));
   for (const k of ["handoff", "collect"]) if (r.cycle?.[k]?.by === "this proof run") set.add(r.cycle[k].tx);
   for (const s of r.lending?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
+  for (const s of r.page?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
   return set;
 }
 
@@ -49,7 +50,7 @@ function result(r) {
   const bad = (r.steps ?? []).find((s) => !s.ok);
   const why = bad
     ? `${bad.label}: ${bad.msg}`
-    : r.error ?? r.cycle?.error ?? (r.lending && !r.lending.ok ? `lending: ${r.lending.error}` : "incomplete");
+    : r.error ?? r.cycle?.error ?? (r.lending && !r.lending.ok ? `lending: ${r.lending.error}` : r.page && !r.page.ok ? "the Collateral page's lab failed" : "incomplete");
   return `FAIL · ${why.replace(/\|/g, "/").slice(0, 70)}`;
 }
 
@@ -95,6 +96,7 @@ Every hour a scheduled job opens the live app, [curb-exit.vercel.app](https://cu
 4. Switches to the **Fund hours** clock in place and **exits 10 TBILL‑D** there too. Those shares wait in the pool for the next weekly window.
 5. Follows the demo exit on‑chain until it is home: the pool **hands the shares to the issuer desk**, which strikes a ticket at NAV; five minutes later the ticket **settles** and a crank **collects the USDC** back into the pool. The job cranks itself when there is work (anyone may). When the keeper got there first, the row says so.
 6. Runs the **lending demo** from another fresh wallet ([\`web/e2e/lending.mjs\`](${REPO}/blob/main/web/e2e/lending.mjs)): two lending markets with the same code and parameters, one priced by a thin trading pair and one priced by Curb. It **replays the YieldBlox trade** (95 USDC moves the pair about a hundredfold; the pair‑priced market lends against it, the Curb‑priced market refuses), unwinds it, then opens **the same loan in both markets** and liquidates both once interest takes them past their limit.
+7. Opens the live app's **Collateral page** in a headless browser with one more fresh wallet and presses **Liquidate it yourself** ([\`FLOW=collateral\`](${REPO}/blob/main/web/e2e/flight.mjs)): the same loan in both markets on the 10‑minute demo clock, both liquidated, then tidied up. It passes only when Curb's side repays in full and the pair's side books bad debt, as the page says it will.
 
 The fund and its issuer desk are declared mocks (see [Real and mock](${REPO}#real-and-mock)). The pool, the NAV feed, USDC and every transaction are real.
 

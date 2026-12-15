@@ -5,6 +5,7 @@ import { useIntroHandoff } from "./components/motion";
 import { Nav } from "./components/Nav";
 import { useDeployment } from "./config";
 import { useDepth } from "./hooks/useDepth";
+import { CollateralPage } from "./pages/Collateral";
 import { Docs } from "./pages/Docs";
 import { ExitPage } from "./pages/Exit";
 import { Home } from "./pages/Home";
@@ -41,6 +42,7 @@ export function App() {
           <Route path="/exit" element={<ExitPage />} />
           <Route path="/lend" element={<LendPage />} />
           <Route path="/queue" element={<QueuePage />} />
+          <Route path="/collateral" element={<CollateralPage />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="*" element={<Home />} />
         </Routes>
