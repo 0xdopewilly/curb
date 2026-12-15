@@ -59,8 +59,8 @@ export function Hero() {
         </h1>
         <p className="lede">
           {weekly
-            ? "A demo fund’s issuer redeems about 35 hours a week. Curb pays you its NAV in USDC during the other 133, then waits for the window so you don’t have to."
-            : `On this demo clock the issuer’s desk opens for ${cal.open / 60} minutes in every ${cal.period / 60}. Curb pays you NAV in USDC at any moment, then waits for the window so you don’t have to.`}
+            ? "A demo fund’s issuer redeems about 35 hours a week. Curb pays its NAV in USDC during the other 133, to holders and to lending markets liquidating it as collateral, then waits for the window."
+            : `On this demo clock the issuer’s desk opens for ${cal.open / 60} minutes in every ${cal.period / 60}. Curb pays NAV in USDC at any moment, to holders and to lending markets liquidating it as collateral, then waits for the window.`}
         </p>
         <div className="cta-row">
           <PageLink to="/exit" className="btn-accent">
@@ -69,8 +69,8 @@ export function Hero() {
               <path d="M3 13L13 3M6 3h7v7" stroke="currentColor" strokeWidth="1.8" fill="none" />
             </svg>
           </PageLink>
-          <PageLink to="/lend" className="btn-link">
-            Lend USDC to the pool
+          <PageLink to="/collateral" className="btn-link">
+            Liquidate at NAV
           </PageLink>
           <PageLink to="/docs" className="btn-link">
             How it works

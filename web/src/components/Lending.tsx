@@ -362,6 +362,7 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
     setRunning(true);
     setSteps(PLAN.map((p) => ({ ...p, state: "todo" })));
     let at = "";
+    let ctx: "market" | "pair" = "market";
     const tx = async <T,>(key: string, build: () => Promise<AssembledTransaction<T>>, note?: (r: T) => string) => {
       at = key;
       mark(key, { state: "run" });
@@ -398,12 +399,16 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
       for (let i = 0; ; i++) {
         const [a, b] = await Promise.all([loan("curb"), loan("dex")]);
         mark("wait", { note: `health ${(a.health_bps / 100).toFixed(2)}% · ${(b.health_bps / 100).toFixed(2)}%` });
+        if (a.debt === 0n || b.debt === 0n) throw new Error("taken: the keeper liquidated a loan a moment before you. Run it again.");
         if (a.liquidatable && b.liquidatable) break;
         if (i > 30) throw new Error("The loans did not cross their limit. Try again in a minute.");
         await pause(2_500);
       }
       mark("wait", { state: "done" });
 
+      // The keeper closes loans past their limit too; if it got there first, say so.
+      for (const m of ["curb", "dex"] as const)
+        if ((await loan(m)).debt === 0n) throw new Error("taken: the keeper liquidated this loan a moment before you. Run it again.");
       const c = await tx("c-liq", () => lc.curb.liquidate({ liquidator: me, borrower: me }), (l: Liquidation) => `bad debt ${money(l.bad_debt)}`);
       setOut((o) => ({ ...o, curb: { borrowed: borrowed.curb, liq: c.result, hash: c.hash } }));
       const p = await tx("d-liq", () => lc.dex.liquidate({ liquidator: me, borrower: me }), (l: Liquidation) => `bad debt ${money(l.bad_debt)}`);
@@ -417,13 +422,16 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
       if (p.result.bad_debt > 0n) await send(await prepare(() => lc.dex.cover({ from: me, amount: p.result.bad_debt })));
       const r = (await rd.pair.reserves()).result;
       const buy = usdcToBuy(r, r.fund - startPair.fund, lending.pair.feeBps);
+      ctx = "pair";
       if (buy > 0n) await send(await prepare(() => lc.pair.buy({ trader: me, usdc_in: buy, min_shares: 0n })));
+      ctx = "market";
       const left = (await loan("curb")).collateral;
       if (left > 0n) await send(await prepare(() => lc.curb.withdraw({ borrower: me, shares: left })));
       mark("tidy", { state: "done", note: "bad debt covered, pair restored, shares back" });
     } catch (e) {
       mark(at, { state: "fail" });
-      setError(explain(e, at === "tidy" || at.startsWith("d-") || at.startsWith("c-") || at === "wait" ? "market" : "pool"));
+      const msg = e instanceof Error ? e.message : "";
+      setError(msg.startsWith("taken: ") ? msg.slice(7) : explain(e, ctx));
     } finally {
       setRunning(false);
       void qc.invalidateQueries();

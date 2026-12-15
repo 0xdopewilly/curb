@@ -7,6 +7,7 @@ import { Reveal } from "../components/Reveal";
 import { fundLabel } from "../config";
 import { Verdict } from "../contracts/pool";
 import { useCalendar, useNow, usePool, useTickets, type PoolView } from "../hooks/useChain";
+import { useLendingProof } from "../hooks/useLending";
 import { isOpen, windowAt, type Calendar } from "../lib/calendar";
 import { bpsText, clock, compact, duration, money, navText, pct } from "../lib/format";
 
@@ -106,6 +107,62 @@ function MiniArc({ inOrbit, tickets }: { inOrbit: boolean; tickets: number }) {
   );
 }
 
+/** The lending demo's last hourly run: the same loan, liquidated both ways. */
+function CollateralModule({ now }: { now: number }) {
+  const proof = useLendingProof();
+  const p = proof.data;
+  const side = (k: "curb" | "dex") => {
+    if (!p) return null;
+    const l = p.loan[k];
+    const repaid = BigInt(l.repaid);
+    const debt = repaid + BigInt(l.bad_debt);
+    return { pct: debt > 0n ? Number((repaid * 10_000n) / debt) / 100 : 0, bad: BigInt(l.bad_debt) };
+  };
+  const rows = [
+    { k: "curb" as const, label: "LIQUIDATED THROUGH CURB, AT NAV", v: side("curb") },
+    { k: "dex" as const, label: "LIQUIDATED INTO A THIN PAIR", v: side("dex") },
+  ];
+  return (
+    <PageLink to="/collateral" className="module module-wide">
+      <span className="m-index mi" aria-hidden="true">04</span>
+      <div className="m-copy">
+        <span className="m-kicker pm">CONSOLE 04 · COLLATERAL</span>
+        <span className="m-title mi">Collateral at NAV</span>
+        <span className="body">
+          Lending markets need to price {fundLabel()} and sell it when a loan goes bad. One trade moves a thin pair a hundredfold;
+          it does not move Curb. Open the same loan in two markets and liquidate both yourself.
+        </span>
+      </div>
+      <div className="m-duel">
+        {rows.map((r) => (
+          <div key={r.k} className={`m-duel-row ${r.k}`}>
+            <span className="pm k">{r.label}</span>
+            <span className="m-duel-bar" aria-hidden="true">
+              <i style={{ ["--f" as string]: r.v ? (r.v.pct / 100).toFixed(4) : 0 }} />
+            </span>
+            <span className="pm v">
+              {r.v ? (
+                <>
+                  <b className="mi">
+                    <Ticker value={`${r.v.pct === 100 ? "100" : r.v.pct.toFixed(1)}%`} />
+                  </b>{" "}
+                  repaid{r.v.bad > 0n ? ` · ${money(r.v.bad)} USDC bad debt` : " · no bad debt"}
+                </>
+              ) : (
+                <Skel w="12ch" />
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      <span className="m-foot pm">
+        <span>{p ? `the same 100‑share loan · hourly proof · ${duration(now - Date.parse(p.started) / 1000)} ago` : "hourly proof on testnet"}</span>
+        <span className="m-go">Open the console →</span>
+      </span>
+    </PageLink>
+  );
+}
+
 export function Home() {
   const pool = usePool();
   const cal = useCalendar();
@@ -184,6 +241,12 @@ export function Home() {
               <span className="m-go">Open the console →</span>
             </span>
           </PageLink>
+        </Reveal>
+      </section>
+
+      <section className="modules modules-one" aria-label="Collateral">
+        <Reveal>
+          <CollateralModule now={now} />
         </Reveal>
       </section>
 

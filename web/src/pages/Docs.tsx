@@ -9,6 +9,7 @@ const SECTIONS = [
   ["pricing", "Pricing"],
   ["guard", "The NAV guard"],
   ["lenders", "Lenders"],
+  ["collateral", "Collateral at NAV"],
   ["contracts", "Contracts"],
   ["proof", "Hourly proof"],
   ["mocks", "Real and mock"],
@@ -204,6 +205,36 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           to pay a ticket. The fee is the price of both.
         </p>
 
+        <h2 id="collateral" className="mi">Collateral at NAV</h2>
+        <p>
+          A lending market does two things with collateral: it prices it, to decide how much to lend, and it sells it
+          when a loan goes bad. For a tokenized fund on Stellar both are hard today. The only market price is a thin DEX
+          pair, and the issuer buys shares back only in its window. In February 2026 a Stellar lending pool priced a
+          tokenized Treasury from a pair with under $1 an hour of volume; one trade moved it about a hundredfold, and the
+          pool lent $10.97M against it.
+        </p>
+        <p>
+          The <a href="/collateral">Collateral</a> page runs two small lending markets with the same code and terms (90%
+          collateral factor, 1% liquidation bonus, 8% a year). One prices {fundLabel()} from a thin pair seeded with 10
+          shares and liquidates into it. The other prices through Curb’s <code>preflight</code> and liquidates with{" "}
+          <code>exit</code>, so it sells at NAV minus the fee at any hour, and it stops lending and liquidating whenever
+          Curb’s guard says hold. Repayments always go through.
+        </p>
+        <p>
+          A liquidation through Curb sells just enough shares to cover the debt and the bonus, at the pool’s highest
+          possible fee, and sends the change back to the borrower. If Curb’s pool lacks free USDC, the whole liquidation
+          fails and can be tried again; nothing is sold below NAV. A liquidation into the pair sells what it must, often
+          everything, and books what it cannot repay as bad debt, which anyone may cover. The contract tests check that,
+          over random loans, the Curb‑priced market never takes a loss at NAV.
+        </p>
+        <div className="callout">
+          <p style={{ margin: 0 }}>
+            <strong>Demo:</strong> the pair and both markets are stand‑ins for a lending protocol such as Blend, small
+            on purpose so the comparison is about the price source alone. Their liquidity is ours, and the keeper puts
+            the pair back at NAV and liquidates loans past their limit.
+          </p>
+        </div>
+
         <h2 id="contracts" className="mi">Contracts</h2>
         <p>
           Curb runs twice on Stellar testnet (protocol 30), with the same contract code. <strong>Fund hours</strong>{" "}
@@ -235,6 +266,22 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
                 issuer <Id id={deployment.fund.issuer} kind="account" />
               </td>
             </tr>
+            {deployment.lending && (
+              <>
+                <tr>
+                  <th>THIN PAIR (DEMO)</th>
+                  <td><Id id={deployment.lending.pair} /></td>
+                </tr>
+                <tr>
+                  <th>MARKET PRICED BY THE PAIR (DEMO)</th>
+                  <td><Id id={deployment.lending.dex} /></td>
+                </tr>
+                <tr>
+                  <th>MARKET PRICED BY CURB (DEMO)</th>
+                  <td><Id id={deployment.lending.curb} /></td>
+                </tr>
+              </>
+            )}
             <tr>
               <th>USDC (SAC)</th>
               <td>
@@ -257,6 +304,12 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           the shares to the desk and collected the USDC back, cranking itself when there is work.
         </p>
         <p>
+          Two more fresh wallets run the lending demo. One replays the YieldBlox trade against both markets and
+          liquidates the same loan in each, with direct contract calls. The other opens the Collateral page and presses{" "}
+          <strong>Liquidate it yourself</strong>, as you would. A run passes only when the Curb‑priced market is repaid
+          in full.
+        </p>
+        <p>
           Every run and every transaction is logged on the <a href={links.proof}>proof branch</a>, with a link to each
           transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs
           no rights.
@@ -277,6 +330,10 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           revocable, clawback‑enabled classic asset whose admin is the desk, so only approved wallets can hold it);
           every transaction you see in the app.
         </p>
+        <p>
+          <strong>Demo:</strong> the thin pair and the two lending markets on the <a href="#collateral">Collateral</a>{" "}
+          page, labelled DEMO in their on‑chain metadata.
+        </p>
 
         <h2 id="run" className="mi">Run it yourself</h2>
         <p>
@@ -288,16 +345,20 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           <code>{`git clone ${links.repo}
 cd curb
 
-# contracts: build and test (51 tests, including property tests)
+# contracts: build and test (95 tests, including property tests)
 stellar contract build
 cargo test
 
 # the app, against the live testnet contracts
 cd web && npm install && npm run dev
 
+# the lending demo from a fresh wallet, about 2 minutes
+node e2e/lending.mjs
+
 # a fresh deployment of your own (needs stellar-cli identities)
 scripts/deploy.sh rapid      # 3-minute window every 10 minutes
-DEPLOYMENT=testnet-rapid scripts/seed.sh`}</code>
+DEPLOYMENT=testnet-rapid scripts/seed.sh
+scripts/deploy-markets.sh testnet-rapid`}</code>
         </pre>
 
         <h2 id="errors" className="mi">Errors</h2>
@@ -318,6 +379,34 @@ DEPLOYMENT=testnet-rapid scripts/seed.sh`}</code>
               [6, "Slippage", "The payout fell below your minimum."],
               [7, "InsufficientLiquidity", "Not enough free USDC in the pool."],
               [8, "ZeroShares", "The deposit is too small to mint a share."],
+            ].map(([code, name, what]) => (
+              <tr key={code}>
+                <td>
+                  <code>
+                    #{code} {name}
+                  </code>
+                </td>
+                <td>{what}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th>MARKET ERROR</th>
+              <th>MEANING</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              [1, "NotPositive", "Amount is zero."],
+              [2, "OverLimit", "The loan would be more than the collateral allows."],
+              [3, "NotLiquidatable", "The loan is within its limit."],
+              [4, "PriceHalted", "No usable price: Curb’s guard is on hold, or the pair is empty."],
+              [5, "ReserveShort", "The market does not hold that much USDC."],
+              [8, "SaleFailed", "Selling the collateral failed, for example Curb’s pool lacked free USDC. Nothing moved."],
+              [9, "NotEnoughCollateral", "Withdrawing more shares than were posted."],
             ].map(([code, name, what]) => (
               <tr key={code}>
                 <td>

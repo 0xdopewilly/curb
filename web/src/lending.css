@@ -540,3 +540,97 @@
   letter-spacing: 0.12em;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------- home module */
+
+.modules-one {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 0;
+}
+.module-wide {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-areas:
+    "copy duel"
+    "foot foot";
+  gap: 28px 48px;
+  align-items: center;
+  padding: 34px;
+}
+.module-wide .m-copy {
+  grid-area: copy;
+}
+.module-wide .m-foot {
+  grid-area: foot;
+}
+.m-duel {
+  grid-area: duel;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.m-duel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-duel-row .k {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.m-duel-row .v {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.m-duel-row .v b {
+  font-size: 22px;
+  font-weight: 400;
+  margin-right: 4px;
+}
+.m-duel-row.curb .v b {
+  color: var(--accent-ink);
+}
+.m-duel-row.dex .v b {
+  color: var(--pair);
+}
+.m-duel-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: repeating-linear-gradient(135deg, var(--line-2) 0 4px, transparent 4px 8px);
+  border: 1px solid var(--line-2);
+}
+.m-duel-row.dex .m-duel-bar {
+  background: repeating-linear-gradient(135deg, var(--pair-soft) 0 4px, transparent 4px 8px), var(--chip);
+  border-color: color-mix(in srgb, var(--pair) 45%, transparent);
+}
+.m-duel-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  transform: scaleX(var(--f, 0));
+  transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+}
+.m-duel-row.curb .m-duel-bar i {
+  background: linear-gradient(90deg, rgba(253, 218, 36, 0.5), var(--accent));
+  box-shadow: 0 0 16px var(--glow-y);
+}
+.m-duel-row.dex .m-duel-bar i {
+  background: var(--pair);
+  box-shadow: 0 0 14px var(--pair-glow);
+}
+@media (max-width: 980px) {
+  .module-wide {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "duel"
+      "foot";
+    padding: 26px;
+  }
+}

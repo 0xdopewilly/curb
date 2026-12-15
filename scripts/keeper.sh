@@ -31,29 +31,17 @@ fi
 log() { printf '%s  %-14s %s\n' "$(date -u +%FT%TZ)" "$name" "$*"; }
 view() { stellar contract invoke --id "$1" --source "$KEEPER" --network "$NETWORK" --send=no -- "${@:2}" 2>/dev/null; }
 
-# The lending demo: the pair back to NAV, then any loan past its limit.
+# The lending demo: close any loan past its limit, then put the pair back at NAV.
 lending() {
-  local PAIR DEX CURB START nav spot off latest from market borrower loan out
-  read -r PAIR DEX CURB START <<<"$(python3 -c "
-import json; l = json.load(open('$1')).get('lending')
-print(l['pair'], l['dex'], l['curb'], l['startLedger']) if l else print()" 2>/dev/null || true)"
+  local PAIR DEX CURB START USDC nav spot off latest from market borrower loan out bad cash
+  read -r PAIR DEX CURB START USDC <<<"$(python3 -c "
+import json; d = json.load(open('$1')); l = d.get('lending')
+print(l['pair'], l['dex'], l['curb'], l['startLedger'], d['usdc']['contract']) if l else print()" 2>/dev/null || true)"
   [ -n "$PAIR" ] || return 0
-  nav="$(view "$FEED" lastprice --asset "{\"Stellar\":\"$FUND\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["price"])' 2>/dev/null || true)"
-  spot="$(view "$PAIR" spot | tr -d '"' || true)"
-  if [ -z "$nav" ] || [ -z "$spot" ]; then log "lending: RPC read failed"; return 0; fi
-  off="$(python3 -c "print(abs($spot - $nav) * 10000 // $nav)")"
-  if [ "$off" -gt 50 ]; then
-    log "pair is $off bps off NAV: putting it back"
-    if stellar contract invoke --id "$PAIR" --source "$KEEPER" --network "$NETWORK" -- reset \
-        --fund_target 100000000 --usdc_target "$(python3 -c "print(100000000 * $nav // 10**14)")" >/dev/null 2>&1; then
-      log "  pair back at NAV"
-    else
-      log "  pair reset failed"
-    fi
-  fi
 
-  # Borrowers from the markets' events (the RPC keeps about 7 days), then
-  # only those whose last word was not a liquidation.
+  # Liquidate first: borrowers from the markets' events (the RPC keeps about
+  # 7 days), then only those whose last word was not a liquidation. A visitor
+  # who leaves mid-run leaves a loan behind; this closes it.
   latest="$(curl -s -X POST "${RPC_URL:-https://soroban-testnet.stellar.org}" -H 'Content-Type: application/json' \
     -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["sequence"])' 2>/dev/null || echo 0)"
   from=$(( latest - 115000 > START ? latest - 115000 : START ))
@@ -77,12 +65,41 @@ print(" ".join(w for w, live in state.items() if live))'); do
         if out="$(stellar contract invoke --id "$market" --source "$KEEPER" --network "$NETWORK" -- liquidate \
             --liquidator "$KEEPER_ADDR" --borrower "$borrower" 2>/dev/null | tail -1)"; then
           log "liquidated ${borrower:0:8} in the $([ "$market" = "$CURB" ] && echo Curb || echo pair)-priced market: $out"
+          # Cover what the sale could not repay, so the market can keep
+          # lending to the next visitor. Keep 100 USDC for pair resets.
+          bad="$(printf '%s' "$out" | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["bad_debt"]))' 2>/dev/null || echo 0)"
+          cash="$(view "$USDC" balance --id "$KEEPER_ADDR" | tr -d '"' || echo 0)"
+          if [ "${bad:-0}" -gt 0 ] && [ "$(python3 -c "print(int(${cash:-0}) - $bad >= 1000000000)")" = True ]; then
+            if stellar contract invoke --id "$market" --source "$KEEPER" --network "$NETWORK" -- cover \
+                --from "$KEEPER_ADDR" --amount "$bad" >/dev/null 2>&1; then
+              log "  covered $(python3 -c "print(f'{$bad / 1e7:.2f}')") USDC of bad debt"
+            else
+              log "  cover failed"
+            fi
+          elif [ "${bad:-0}" -gt 0 ]; then
+            log "  bad debt left on the books: keeper USDC too low to cover"
+          fi
         else
           log "liquidation of ${borrower:0:8} failed"
         fi
       fi
     done
   done
+
+  # Then put the pair back at NAV, after any liquidation that sold into it.
+  nav="$(view "$FEED" lastprice --asset "{\"Stellar\":\"$FUND\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["price"])' 2>/dev/null || true)"
+  spot="$(view "$PAIR" spot | tr -d '"' || true)"
+  if [ -z "$nav" ] || [ -z "$spot" ]; then log "lending: RPC read failed"; return 0; fi
+  off="$(python3 -c "print(abs($spot - $nav) * 10000 // $nav)")"
+  if [ "$off" -gt 50 ]; then
+    log "pair is $off bps off NAV: putting it back"
+    if stellar contract invoke --id "$PAIR" --source "$KEEPER" --network "$NETWORK" -- reset \
+        --fund_target 100000000 --usdc_target "$(python3 -c "print(100000000 * $nav // 10**14)")" >/dev/null 2>&1; then
+      log "  pair back at NAV"
+    else
+      log "  pair reset failed"
+    fi
+  fi
 }
 
 KEEPER_ADDR="$(stellar keys address "$KEEPER")"

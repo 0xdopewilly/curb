@@ -18,13 +18,14 @@ export function Footer() {
             {" · "}Desk <a href={explorer.contract(deployment.desk)} target="_blank" rel="noreferrer">{short(deployment.desk, 6)}</a>
           </span>
           <span>
-            <b>MOCKS</b> The demo fund and its issuer desk. USDC is Circle's real testnet USDC.
+            <b>MOCKS</b> The demo fund and its issuer desk; the lending demo's pair and markets. USDC is Circle's real testnet USDC.
           </span>
         </div>
         <div className="foot-links">
           <PageLink to="/exit">Exit</PageLink>
           <PageLink to="/lend">Lend</PageLink>
           <PageLink to="/queue">Queue</PageLink>
+          <PageLink to="/collateral">Collateral</PageLink>
           <PageLink to="/docs">Docs</PageLink>
           <a href={links.proof} target="_blank" rel="noreferrer">Hourly proof ↗</a>
           <a href={links.repo} target="_blank" rel="noreferrer">GitHub ↗</a>
