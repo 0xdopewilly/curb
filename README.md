@@ -1,8 +1,10 @@
 # Curb
 
-**Exit tokenized funds at NAV, any hour.**
+**Sell tokenized funds at NAV, any hour. So lending markets can take them as collateral.**
 
-Curb is a USDC pool on Stellar. It buys tokenized fund shares at the fund's published price (its NAV) whenever a holder wants out, pays in the same ledger, and redeems the shares with the issuer at the next window. Lenders supply the USDC and earn the exit fees.
+Curb is a USDC pool on Stellar. It buys tokenized fund shares at the fund's published price (its NAV) at any hour, pays in the same ledger, and redeems the shares with the issuer at the next window. Lenders supply the USDC and earn the fees.
+
+It is built for lending markets first. A tokenized Treasury fund is good collateral only if a lending market can price it honestly and sell it when a loan goes bad, at 3 a.m. on a Sunday too. In February 2026 a Stellar lending pool priced one from a thin DEX pair; a single trade moved that price about a hundredfold, and the pool lost $10.97 million. A market that prices fund shares through Curb cannot be moved by a trade, and it always has a buyer at NAV. Holders who want cash outside fund hours use the same pool.
 
 [![ci](https://github.com/0xdopewilly/curb/actions/workflows/ci.yml/badge.svg)](https://github.com/0xdopewilly/curb/actions/workflows/ci.yml)
 [![hourly proof](https://github.com/0xdopewilly/curb/actions/workflows/proof.yml/badge.svg)](https://github.com/0xdopewilly/curb/tree/proof)
@@ -11,6 +13,7 @@ Curb is a USDC pool on Stellar. It buys tokenized fund shares at the fund's publ
 | | |
 |---|---|
 | **Live app** | https://curb-exit.vercel.app |
+| **Collateral at NAV** (two lending markets, the YieldBlox trade replayed, liquidate a loan yourself) | https://curb-exit.vercel.app/collateral |
 | **10‑minute demo clock** (same contracts, a fast desk) | https://curb-exit.vercel.app/exit?clock=rapid |
 | **Hourly on‑chain proof** (every run, every transaction) | https://github.com/0xdopewilly/curb/tree/proof |
 | **Docs** | https://curb-exit.vercel.app/docs |
@@ -22,15 +25,18 @@ Built for **Stellar Hacks: Full Orbit**.
 
 ## Curb in one minute
 
-- **The problem.** A tokenized money‑market fund only redeems inside its issuer's window: business days, roughly 09:00 to 16:00 New York time, with cash the next business day. That is about 35 of the week's 168 hours. Outside it, a holder either waits or sells into a thin DEX order book at whatever price is there.
-- **What Curb does.** It buys the shares at any hour at the fund's own NAV, minus a small fee, and pays USDC in about five seconds. It then hands the shares to the issuer in the next window and collects the USDC back.
-- **Who pays for it.** Lenders fund the pool and earn every exit fee. The fee rises as the pool fills, so the last dollar of liquidity is the best paid.
-- **Why it is safe to price this way.** Curb never reads a DEX price. Every exit is priced from the NAV feed and checked by a guard inside the contract: a stale NAV or a sudden jump stops exits until a human looks.
+- **The problem.** Tokenized money‑market funds are becoming collateral, and a lending market has to do two things with collateral: price it, and sell it when a loan goes bad. A fund share has one honest price a day, its NAV. The issuer buys shares back only in its window: business days, roughly 09:00 to 16:00 New York time, cash the next business day, about 35 of the week's 168 hours. The fund's DEX pair is thin. Price from the pair, and one trade can move it a hundredfold (YieldBlox, $10.97M). Price at NAV, and on a Saturday nobody buys at that price.
+- **What Curb does.** It buys fund shares at any hour at NAV minus 4 to 34 bps and pays USDC in about five seconds. It hands the shares to the issuer in the next window and collects the USDC back.
+- **What a lending market gets.** A price one trade cannot move (the NAV, through Curb's guarded `preflight`) and a buyer at that price at any hour (`exit`). Two calls. On testnet, the same 100‑share loan in two markets with the same code: liquidated through Curb, it is repaid in full; liquidated into a thin pair, 10% comes back and 84.96 USDC is bad debt. See [Lending against fund shares](#lending-against-fund-shares).
+- **What a holder gets.** Cash at NAV outside fund hours, without selling into a thin book.
+- **Who pays for it.** Lenders fund the pool and earn every fee. The fee rises as the pool fills, so the last dollar of liquidity is the best paid.
+- **Why it is safe to price this way.** Curb never reads a DEX price. Every sale is priced from the NAV feed and checked by a guard inside the contract. A stale NAV or a sudden jump stops exits until a human looks, and a market that prices through Curb stops lending too.
 
 ## Contents
 
 - [For judges: where to look](#for-judges-where-to-look)
-- [Try it in two minutes](#try-it-in-two-minutes)
+- [Try it](#try-it)
+- [Lending against fund shares](#lending-against-fund-shares)
 - [On‑chain proof](#on-chain-proof)
 - [The market](#the-market)
 - [How it works](#how-it-works)
@@ -45,12 +51,27 @@ Built for **Stellar Hacks: Full Orbit**.
 
 | Criterion | What to look at |
 |---|---|
-| **Working product** (30) | The [live app](https://curb-exit.vercel.app), with a built‑in test wallet so no extension is needed. The [hourly proof log](https://github.com/0xdopewilly/curb/tree/proof): a headless browser uses the live app every hour and records every transaction. A [keeper](.github/workflows/keeper.yml) keeps both deployments running every 10 minutes. |
-| **Innovation** (25) | Pricing from a SEP‑40 NAV feed, never a DEX. A pre‑flight guard inside the contract. A permissionless crank that hands shares to the issuer and collects settlement. A pool share whose value counts shares in orbit and USDC owed on tickets. See [How it works](#how-it-works). |
-| **Market fit** (25) | $4.92B of real‑world assets already live on Stellar, and the funds among them redeem on business days, by hand, or from a thin DEX. Instant exits at NAV are proven on other chains (Circle for BUIDL, Superstate, Upshift). Stellar's own $10.97M YieldBlox loss came from pricing a tokenized Treasury off a thin DEX. See [The market](#the-market). |
-| **Code quality** (20) | 67 contract tests, including property tests over random sequences and a model of the NAV guard. Every privileged call is tried with a stranger's key. Mutation testing scores 99.5%: of 416 deliberate bugs, the tests catch all but 2, and those 2 cannot change behaviour. Costs measured on the real Wasm against mainnet's limits. The six live contracts are byte for byte this repo's build, checked in CI. 4,177 shared vectors pin the app's TypeScript maths to the contracts. See [Tests](#tests), [risks](docs/SECURITY.md) and [`AGENTS.md`](AGENTS.md). |
+| **Working product** (30) | The [live app](https://curb-exit.vercel.app), with a built‑in test wallet so no extension is needed. On [Collateral](https://curb-exit.vercel.app/collateral) you open the same loan in two lending markets and liquidate both from your own wallet, in about a minute. The [hourly proof log](https://github.com/0xdopewilly/curb/tree/proof): every hour a headless browser uses the live app as a new visitor (exit, lend, the Collateral page's liquidation), a script follows the exit through settlement, and another replays the YieldBlox trade. Every transaction is recorded. A [keeper](.github/workflows/keeper.yml) keeps both deployments running every 10 minutes. |
+| **Innovation** (25) | A liquidation venue at NAV for permissioned fund tokens. A lending market prices through Curb's `preflight` and liquidates with `exit`, so a thin pair cannot move its price and a bad loan can close on a Sunday night. Pricing comes from a SEP‑40 NAV feed, never a DEX, with the guard inside the contract. A permissionless crank hands shares to the issuer and collects settlement. See [Lending against fund shares](#lending-against-fund-shares) and [How it works](#how-it-works). |
+| **Market fit** (25) | $4.92B of real‑world assets already live on Stellar, most of it in tokenized Treasury funds that redeem on business days or by hand. Stellar's own $10.97M YieldBlox loss came from pricing one off a thin DEX pair; we replay that trade on testnet every hour. Instant exits at NAV are proven on other chains (Circle for BUIDL, Superstate, Upshift). The hard questions (why not the issuer, permissioned tokens, what lenders earn) are answered in [The market](#hard-questions). |
+| **Code quality** (20) | 106 contract tests, including property tests over random sequences, a model of the NAV guard, and a lending market that must never take a loss at NAV. Every privileged call is tried with a stranger's key. Mutation testing scores 99.5% on the exit pool's contracts: of 416 deliberate bugs, the tests catch all but 2, and those 2 cannot change behaviour. Costs measured on the real Wasm against mainnet's limits: a liquidation through Curb uses 1.2% of the instruction limit. The twelve live contracts are byte for byte this repo's build, checked in CI. 4,177 shared vectors pin the app's TypeScript maths to the contracts. See [Tests](#tests), [risks](docs/SECURITY.md) and [`AGENTS.md`](AGENTS.md). |
 
-## Try it in two minutes
+## Try it
+
+### Liquidate a loan yourself, in about a minute
+
+![Two lending markets, one priced by a thin pair and one by Curb](docs/screens/collateral.png)
+
+1. Open https://curb-exit.vercel.app/collateral. Two lending markets with the same code and terms (lend up to 90% of the collateral's value, 1% liquidation bonus, 8% a year). One lends on the price of a thin TBILL/USDC pair, the other on the NAV through Curb.
+2. **The YieldBlox trade, replayed.** Drag the trade size. At 95 USDC the pair's price moves about a hundredfold, and the pair‑priced market would lend about 860 USDC against 9 shares worth 9.38. The Curb‑priced market would lend 8.44. The card links the last real run of this trade on testnet.
+3. **Liquidate it yourself.** Connect the test wallet. The button walks you through activation, trustlines and demo shares. Then one press:
+   - posts 100 shares in each market and borrows the most each allows;
+   - waits a few seconds for interest to take both loans past their limit;
+   - liquidates both, as anyone may.
+
+   Through Curb the loan is repaid in full. Into the pair about 10% comes back, and the rest is bad debt. The lab then covers that bad debt with what you borrowed, puts the pair back and returns your spare shares, so the next visitor finds the demo as you did.
+
+### Exit at NAV, in two minutes
 
 ![The launch window dial and the flight plan](docs/screens/home.png)
 
@@ -67,6 +88,66 @@ Built for **Stellar Hacks: Full Orbit**.
 
 The **Fund hours** clock, the default, is the same app on a desk that keeps US fund hours. Switch clocks from any page; the page updates in place.
 
+## Lending against fund shares
+
+A lending market does two things with collateral. It prices it, to decide how much to lend, and it sells it when a loan goes bad. For a tokenized fund on Stellar both are hard today. The only market price is a thin DEX pair, and the issuer buys shares back only in its window.
+
+To show the difference, the repo has two small lending markets ([`contracts/demo-market`](contracts/demo-market)). They have the same code and the same terms: a 90% collateral factor, a 1% liquidation bonus and 8% a year. They differ in one setting, where the price comes from:
+
+| | Priced by the pair | Priced by Curb |
+|---|---|---|
+| Price it lends on | The spot price of a thin TBILL/USDC pair ([`contracts/demo-pair`](contracts/demo-pair)), seeded with 10 shares, much like the USTRY pair | The fund's NAV, read through Curb's `preflight` |
+| Where it sells collateral | Into that pair | To Curb, with `exit` |
+| When the NAV is stale or jumps | No guard | Stops lending and liquidating until the guard says `Go`; repayments always go through |
+
+### What happened on testnet
+
+The hourly proof runs this from a fresh wallet ([`web/e2e/lending.mjs`](web/e2e/lending.mjs)). These figures are from its first run, on 15 Dec 2026, on the Fund hours deployment.
+
+**The YieldBlox trade.** 95 USDC buys 9.01 shares from the pair and moves its price from 1.0414 to 106.42, 102 times over. The pair‑priced market then lends 862.87 USDC against those 9.01 shares, which are worth 9.38 at NAV. The Curb‑priced market refuses the same loan, because its limit is 8.44. When the inflated loan is liquidated, the pair raises 4.95 USDC and the market books 857.92 of bad debt.
+
+**The same loan, liquidated both ways.** 100 shares go into each market, and each lends the most it allows. Once interest takes the loans past their limits, both are liquidated:
+
+| | Through Curb, at NAV | Into the thin pair |
+|---|---|---|
+| Borrowed | 93.73 USDC | 94.50 USDC |
+| Shares sold | 91.21 of 100 | 100 of 100 |
+| Raised | 94.95 USDC | 9.54 USDC |
+| Repaid | 93.73, in full | 9.54 |
+| **Bad debt** | **0** | **84.96 USDC** |
+| Liquidator's bonus | 0.94 USDC | nothing |
+| Back to the borrower | 0.28 USDC and 8.79 shares | nothing |
+
+| What | Transaction |
+|---|---|
+| 95 USDC moves the pair 102 times | [`7af4aa2a…`](https://stellar.expert/explorer/testnet/tx/7af4aa2a07e151de600a80d76bcb1aeb5e53d2fcea8ea8ec5c3e5ccb332c0609) |
+| The pair‑priced market lends 862.87 USDC against 9.01 shares | [`c8d5c52d…`](https://stellar.expert/explorer/testnet/tx/c8d5c52d135ff2f566be8934786dd5e3cb198ff312a5041b86f4cd235f470599) |
+| That loan liquidated into the pair: 4.95 raised, 857.92 bad debt | [`a22147c1…`](https://stellar.expert/explorer/testnet/tx/a22147c1924b81d1a9c09a1a9e9a54dd17d4fc6ebfe67fdf5dd53c135507af07) |
+| The 100‑share loan liquidated through Curb: repaid in full | [`ecacf39c…`](https://stellar.expert/explorer/testnet/tx/ecacf39cee71c92500fa59dc125477eb0a002bfa7e44d1382c2c71986c5bbdc3) |
+| The same loan liquidated into the pair: 84.96 bad debt | [`6d703644…`](https://stellar.expert/explorer/testnet/tx/6d7036441ee2659177f631619a8642fe63f584717298f4a54c24ee51e6ab87b3) |
+
+The Curb‑priced market's refusal happens in simulation, so it sends no transaction; the run records the contract error, `OverLimit`. Every later run is on the [proof page](https://github.com/0xdopewilly/curb/tree/proof#lending-demo-newest-first).
+
+### How a market plugs in
+
+Two calls on the Curb pool, simplified from [`contracts/demo-market/src/lib.rs`](contracts/demo-market/src/lib.rs):
+
+```rust
+// Price: the NAV, and whether it is safe to lend on.
+let p = curb.preflight();                    // verdict, NAV, its age, its last move
+let usable = p.verdict == Verdict::Go && p.nav > 0;
+
+// Liquidate: sell just enough shares to Curb, at NAV minus the fee.
+let shares = shares_for(debt + bonus, p.nav, max_fee).min(collateral);
+let usdc = curb.exit(&market, &shares, &0);  // in the same transaction, at any hour
+```
+
+The market must be an approved holder of the fund token, like anyone who holds it (`desk.approve(market)` in the demo). Suppose Curb's pool does not hold enough free USDC. Then `exit` fails, and so does the whole liquidation (`SaleFailed`). Nothing moves, and the loan can be liquidated again once lenders add USDC or a settlement comes in. The test [`when_curb_cannot_pay_the_liquidation_fails_whole`](contracts/demo-market/src/test.rs) checks this.
+
+### What is demo here
+
+The two markets and the pair are small stand‑ins for a real lending protocol such as Blend: one collateral, one rate, no lender shares. That keeps the comparison about the price source and nothing else. Their on‑chain metadata says DEMO. The keeper liquidates any loan past its limit in either market, for example one a visitor left mid‑run. It covers whatever a liquidation into the pair could not repay, so the market can keep lending, then puts the pair back at NAV when it is more than 0.5% away. In production, Blend's oracle could read the NAV feed directly, since it is SEP‑40, and a liquidator could fill a Blend auction and sell the shares to Curb in the same transaction. That is the next step; see [Status](#status-and-roadmap).
+
 ## On‑chain proof
 
 ### Every hour, a fresh visitor uses the live app
@@ -77,11 +158,13 @@ A job, [`.github/workflows/proof.yml`](.github/workflows/proof.yml), runs every 
 2. on the **10‑min demo** clock, adds trustlines, gets demo shares and **exits 10 shares at NAV**;
 3. **lends** the USDC it was paid, then **withdraws** it;
 4. switches to the **Fund hours** clock in place and **exits 10 TBILL‑D** there too;
-5. follows the demo exit on‑chain until the pool has **handed the shares to the issuer desk**, the ticket has **settled**, and a crank has **collected the USDC** back into the pool.
+5. follows the demo exit on‑chain until the pool has **handed the shares to the issuer desk**, the ticket has **settled**, and a crank has **collected the USDC** back into the pool;
+6. from another fresh wallet, **replays the YieldBlox trade** against the two lending markets, then liquidates **the same loan** in both ([`web/e2e/lending.mjs`](web/e2e/lending.mjs));
+7. opens the **Collateral page** with one more fresh wallet and presses **Liquidate it yourself**, as a visitor would. It passes only if Curb's side repays in full and the pair's side books bad debt.
 
-Each run appends its transaction hashes to [`runs.jsonl`](https://github.com/0xdopewilly/curb/blob/proof/runs.jsonl) on the `proof` branch and rewrites the [proof page](https://github.com/0xdopewilly/curb/tree/proof): totals, then a row per run linking every transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs no rights. The scripts are [`web/e2e/flight.mjs`](web/e2e/flight.mjs) and [`web/e2e/cycle.mjs`](web/e2e/cycle.mjs), and you can run them yourself.
+Each run appends its transaction hashes to [`runs.jsonl`](https://github.com/0xdopewilly/curb/blob/proof/runs.jsonl) on the `proof` branch and rewrites the [proof page](https://github.com/0xdopewilly/curb/tree/proof): totals, then a row per run linking every transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs no rights. The scripts are [`web/e2e/flight.mjs`](web/e2e/flight.mjs), [`web/e2e/cycle.mjs`](web/e2e/cycle.mjs) and [`web/e2e/lending.mjs`](web/e2e/lending.mjs), and you can run them yourself.
 
-Hourly runs use no DEX liquidity: a run's USDC comes from its own exit. Each exit is 10 shares, so a month of runs uses a small part of the mock desk's cash reserve.
+Hourly runs use no DEX liquidity: a run's USDC comes from its own exit. Each exit is 10 shares, so a month of runs uses a small part of the mock desk's cash reserve. The lending runs send their leftover USDC back to the desk.
 
 ### Live contracts
 
@@ -93,6 +176,9 @@ Stellar testnet. Full addresses are in [`deployments/`](deployments).
 | NAV feed (SEP‑40) | [`CAP6L2AT…242FMG`](https://stellar.expert/explorer/testnet/contract/CAP6L2ATMQFPKGJ43AEUGKMYDC4P54S4VZD3BWEEJEQGQ64KOH242FMG) | [`CD5CY3U6…SQQ5EI3`](https://stellar.expert/explorer/testnet/contract/CD5CY3U6UENCQ4LNY5HZ5AJ4SXSGM46RU3GBPXZVMKGJWGGZ3SQQ5EI3) |
 | Issuer desk (mock) | [`CAMJOUOX…GTKBTH`](https://stellar.expert/explorer/testnet/contract/CAMJOUOXT6XHCXLYJBJ7FLQHR46HWMI6HZLB55ZWXMO66SMJ6ZGTKBTH) | [`CCRZ4QV7…RM565B`](https://stellar.expert/explorer/testnet/contract/CCRZ4QV7L2P35MO3EEOWA2X3QO322IWRE5UALCOGWL754MHSS4RM565B) |
 | Fund token (SAC) | [`CD3DC6ST…VD6W6N2`](https://stellar.expert/explorer/testnet/contract/CD3DC6ST2MQVAGWALHRH4SXKAV5Q6UU3HRO6KWNAY4ZNIW3BNVD6W6N2) TBILLD | [`CCDY4MDD…SLPBUN`](https://stellar.expert/explorer/testnet/contract/CCDY4MDD7WXFINOA6RBJUXHBXSGMTVAALSLD2SZUDHNTYBHN74SLPBUN) TBILLX |
+| Thin pair (demo) | [`CDXZSOTW…NZRF2X`](https://stellar.expert/explorer/testnet/contract/CDXZSOTWQLIP5JYQ44EQO3ZSA3V3QBA6LXJ43OQUDSPQQKNIT6NZRF2X) | [`CAQYEJ7I…PURLK5`](https://stellar.expert/explorer/testnet/contract/CAQYEJ7I5LT5L6LEWRE5J2OOT3QX4JOC2HJOSWSBOGB4FZEYO6PURLK5) |
+| Market priced by the pair (demo) | [`CDXBBNN3…XWZIEY`](https://stellar.expert/explorer/testnet/contract/CDXBBNN36PK3C3UO6LL26RJZBNFV2PL5CB75NRWPNXMR4ZE27VXWZIEY) | [`CAD5NW36…FN5T3R`](https://stellar.expert/explorer/testnet/contract/CAD5NW36HPUTNWEQBBDTFZSMEBUKRIQRKJAUXF5VVQY3RM37WJFN5T3R) |
+| Market priced by Curb (demo) | [`CABRJ35J…LOBYUD`](https://stellar.expert/explorer/testnet/contract/CABRJ35JXTWGYIAIWYQED4OGQHLWE2KLITBOAGSV35XQJRXH72LOBYUD) | [`CDSZK7WP…UPVFRE`](https://stellar.expert/explorer/testnet/contract/CDSZK7WPR2KRA7AS6JPMQCSUOUHUXF77YOLEW64TUKQWWMQAXMUPVFRE) |
 | USDC (SAC) | [`CBIELTK6…MXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA), Circle's testnet issuer `GBBD47IF…LLFLA5` | same |
 
 ### Landmark transactions
@@ -131,6 +217,14 @@ stellar contract invoke --id $POOL --source reader --network testnet --send=no -
 ```
 
 Or open a pool on stellar.expert and read its events: `exit`, `deposit`, `withdraw`, `submitted` (shares handed to the desk) and `collected` (USDC back).
+
+The lending markets read the same way:
+
+```bash
+MARKET=CDSZK7WPR2KRA7AS6JPMQCSUOUHUXF77YOLEW64TUKQWWMQAXMUPVFRE   # the 10-min demo's market priced by Curb
+stellar contract invoke --id $MARKET --source reader --network testnet --send=no -- state
+stellar contract invoke --id $MARKET --source reader --network testnet --send=no -- price
+```
 
 ## The market
 
@@ -171,10 +265,20 @@ Curb is that pattern, built for Stellar: priced from a SEP‑40 NAV feed that Bl
 
 ### Who it is for
 
+- **Lending protocols** that want tokenized funds as collateral. They need an honest price and somewhere to liquidate at that price at any hour. That is the part of the YieldBlox story Curb fixes: liquidations at NAV, never at whatever a thin book prints. See [Lending against fund shares](#lending-against-fund-shares).
 - **Holders** of tokenized treasury and money‑market funds (treasurers, DAOs, market makers, wallets) who need cash outside fund hours.
 - **Lenders** who want a short, fee‑paying USDC position backed by fund shares valued at NAV.
-- **Lending protocols** that need somewhere to liquidate fund collateral at NAV at any hour. That is what makes lending against these tokens safe, and it is the part of the YieldBlox story Curb fixes: liquidations at NAV, never at whatever a thin book prints.
 - **Issuers**, whose funds become usable as collateral and cash at any hour without changing their own redemption process.
+
+### Hard questions
+
+**Why not the issuer?** Some issuers already offer instant redemption on other chains. Each does it for its own fund, from its own balance sheet, "subject to available liquidity" (Superstate). A lending market that takes five funds as collateral would need five integrations and five liquidity promises, and most funds on Stellar offer none yet. Curb is one pool with one interface for any fund that has a SEP‑40 NAV feed and a redemption desk. Its USDC comes from lenders who are paid for it, not from the issuer. The issuer's process does not change: Curb redeems in the normal window, like any holder.
+
+**Permissioned tokens.** Tokenized funds keep an allowlist through their transfer agent. On Stellar that is an `AUTH_REQUIRED` asset, as the demo fund is. The Curb pool and any lending market that holds collateral must be approved holders: one approval per contract (`desk.approve` in the demo). Curb does not widen who can hold the fund. Only an approved holder can sell to it, and the pool hands shares only to the issuer's desk. A production pool would be run with, or by, a regulated partner that the transfer agent already works with.
+
+**What do lenders earn, and what do they risk?** Each exit pays a fee, from 4 bps when the pool is idle to 34 bps when it is full. While the pool holds fund shares they keep earning the fund's yield, because they are valued at NAV. The cash comes back at settlement, one business day after the window, and can be used again. Free USDC earns nothing, so returns depend on flow, and a pool should be sized to the flow it sees. The risks are the NAV falling while shares are held, and the issuer failing to pay a ticket. The guard stops new exits on a stale or jumping NAV, and the fee is the price of the rest.
+
+**What if Curb runs out of USDC?** Exits wait for the next settlement or new deposits, and a liquidation through Curb fails whole, so it can be tried again. Nothing is ever sold below NAV minus the fee. A lending market can keep a second venue as a fallback.
 
 ## How it works
 
@@ -258,20 +362,21 @@ A deposit mints pool shares (symbol `CURB`, a SEP‑41 token built on OpenZeppel
 |---|---|
 | **Real** | The pool contract, its pricing, guard and crank; the NAV feed contract (SEP‑40); Circle's testnet USDC, bought on the Stellar DEX; the fund token's compliance controls (a classic asset with `AUTH_REQUIRED`, revocable and clawback‑enabled, whose Stellar Asset Contract is administered by the desk, so only approved wallets can hold it); every transaction in the app and in the proof runs. |
 | **Mock** | The fund itself (TBILL‑D and TBILL‑X, no assets behind them) and the issuer's redemption desk. The desk is our stand‑in for a transfer agent: its faucet approves any wallet and mints demo shares, which no real fund would do. Its on‑chain description says `DEMO ONLY`. |
+| **Demo** | The thin pair and the two lending markets ([`contracts/demo-pair`](contracts/demo-pair), [`contracts/demo-market`](contracts/demo-market)): small on purpose, a stand‑in for a lending protocol such as Blend, labelled DEMO on‑chain. Their liquidity is ours. The pair holds 10 shares and about 10.4 USDC, like the USTRY pair, and the markets hold 1,000 to 1,500 USDC each. The keeper liquidates loans past their limit, covers the pair market's bad debt from its own USDC, and puts the pair back at NAV. |
 | **Simulated** | The NAV. [`scripts/publish-nav.sh`](scripts/publish-nav.sh) publishes 1.0412 on 2026‑12‑14, accruing at 4.15% a year, as a T‑bill fund would. The guard drills in the app run in your browser using the contract's own limits; the contract's tests prove the contract refuses in the same cases (`stale_nav_stops_exits`, `a_large_move_waits_for_a_human`, `lenders_cannot_trade_on_a_bad_nav_while_shares_are_held`). |
 
 ## Tests
 
 | Layer | What runs | Where |
 |---|---|---|
-| Contracts | 67 tests: pool 43, issuer desk 12, NAV feed 10, shared types 2. Every limit is tested at its exact value and one step past it. | `cargo test` |
-| Property tests | Random sequences of deposits, exits, withdrawals, donations, NAV prints and cranks. They check that the share price never falls except when the fund's NAV does, that the balance sheet always adds up and matches what the desk owes, that no exit pays more than the shares' NAV value, that a wind‑down lets every lender out, and that lenders lose at most rounding dust. The NAV guard is checked against a three‑line model of its rule over random print histories, and the first‑deposit donation attack never pays the donor. | [`invariants.rs`](contracts/pool/src/test/invariants.rs), [`hardening.rs`](contracts/pool/src/test/hardening.rs) |
-| Who signs what | Records who signed every call, then tries every privileged call on the pool, the feed and the desk with a stranger's key (refused) and the right key (accepted), including real upgrades. | [`hardening.rs`](contracts/pool/src/test/hardening.rs), [`costs.rs`](contracts/pool/src/test/costs.rs) |
-| Costs | Every call on the built Wasm against mainnet's per‑transaction limits. The worst case, a crank that settles 16 tickets and opens one, uses 6.7% of the instruction limit and 61.6% of the event limit. | [`costs.rs`](contracts/pool/src/test/costs.rs), [table](docs/SECURITY.md#costs-on-mainnets-limits) |
+| Contracts | 106 tests: pool 43, lending market 27, issuer desk 12, thin pair 12, NAV feed 10, shared types 2. Every limit is tested at its exact value and one step past it. | `cargo test` |
+| Property tests | Random sequences of deposits, exits, withdrawals, donations, NAV prints and cranks. They check that the share price never falls except when the fund's NAV does, that the balance sheet always adds up and matches what the desk owes, that no exit pays more than the shares' NAV value, that a wind‑down lets every lender out, and that lenders lose at most rounding dust. The NAV guard is checked against a three‑line model of its rule over random print histories, and the first‑deposit donation attack never pays the donor. Over random borrows, repayments, waits and liquidations, the Curb‑priced market never books bad debt, every liquidation splits its proceeds exactly, and its cash plus what it is owed never falls below what was supplied. The thin pair's constant product never falls. | [`invariants.rs`](contracts/pool/src/test/invariants.rs), [`hardening.rs`](contracts/pool/src/test/hardening.rs), [`demo-market`](contracts/demo-market/src/test.rs), [`demo-pair`](contracts/demo-pair/src/test.rs) |
+| Who signs what | Records who signed every call, then tries every privileged call on the pool, the feed and the desk with a stranger's key (refused) and the right key (accepted), including real upgrades. In both lending markets, `liquidate` needs only the liquidator's signature. | [`hardening.rs`](contracts/pool/src/test/hardening.rs), [`costs.rs`](contracts/pool/src/test/costs.rs) |
+| Costs | Every call on the built Wasm against mainnet's per‑transaction limits. The worst case, a crank that settles 16 tickets and opens one, uses 6.7% of the instruction limit and 61.6% of the event limit. A liquidation through Curb uses 1.2% of the instruction limit and 9.9% of the event limit. | [`costs.rs`](contracts/pool/src/test/costs.rs), [market](contracts/demo-market/src/test/costs.rs), [table](docs/SECURITY.md#costs-on-mainnets-limits) |
 | Mutation testing | cargo-mutants makes 461 small wrong edits to the contracts, one at a time, and runs every test. 99.5% of the 416 that compile are caught. The first run found 22 real gaps (untested limits and storage lifetimes), now closed; the 2 left cannot change behaviour and are explained. | [`mutants.yml`](.github/workflows/mutants.yml), [results](docs/SECURITY.md#mutation-testing) |
-| Deployed = built | Fetches the six live contracts from testnet and matches their SHA‑256 to this repo's build. The compiler is pinned so the build reproduces. | [`scripts/verify-deployed.sh`](scripts/verify-deployed.sh) |
-| Shared vectors | The pool's tests write and check 553 pricing vectors, the desk's tests 3,624 calendar vectors. `npm test` runs the app's TypeScript ports over the same files, so a port that drifts by one unit, or one second, fails CI. | [`contracts/pool/testdata/`](contracts/pool/testdata), [`contracts/issuer-desk/testdata/`](contracts/issuer-desk/testdata), [`web/test/`](web/test) |
-| End to end | A first‑time visitor's whole flow in a real browser against the live contracts: activate, trustline, DEX swap, lend, trustline, demo shares, exit, withdraw. | [`web/e2e/flight.mjs`](web/e2e/flight.mjs) |
+| Deployed = built | Fetches the twelve live contracts from testnet and matches their SHA‑256 to this repo's build. The compiler is pinned so the build reproduces. | [`scripts/verify-deployed.sh`](scripts/verify-deployed.sh) |
+| Shared vectors | The pool's tests write and check 553 pricing vectors, the desk's tests 3,624 calendar vectors. `npm test` runs the app's TypeScript ports over the same files, so a port that drifts by one unit, or one second, fails CI. The Collateral page's replay maths is checked against the live testnet run, to the stroop. | [`contracts/pool/testdata/`](contracts/pool/testdata), [`contracts/issuer-desk/testdata/`](contracts/issuer-desk/testdata), [`web/test/`](web/test) |
+| End to end | A first‑time visitor's whole flow in a real browser against the live contracts: activate, trustline, DEX swap, lend, trustline, demo shares, exit, withdraw. `FLOW=collateral` runs the Collateral page's liquidation the same way. | [`web/e2e/flight.mjs`](web/e2e/flight.mjs) |
 | Hourly proof | The proof run above, every hour, against production. | [`proof.yml`](.github/workflows/proof.yml), [proof log](https://github.com/0xdopewilly/curb/tree/proof) |
 | CI | `cargo fmt --check`, `cargo clippy -D warnings`, the Wasm build, `cargo test` with the cost tests on that Wasm, the deployed‑code check, `npm test`, type‑check and build, on every commit. | [`ci.yml`](.github/workflows/ci.yml) |
 
@@ -293,10 +398,15 @@ CHROME=/path/to/chrome npm run e2e
 FLOW=proof PROOF_OUT=run.json CHROME=/path/to/chrome npm run e2e
 PROOF_OUT=run.json node e2e/cycle.mjs    # follows the exit until the USDC is back (up to 25 min)
 
+# the lending demo: the YieldBlox replay and the same loan liquidated both ways
+node e2e/lending.mjs                     # contract calls from a fresh wallet, about 2 min
+FLOW=collateral CHROME=/path/to/chrome npm run e2e   # the same, through the Collateral page
+
 # the contracts (rust-toolchain.toml pins Rust 1.99.1; rustup fetches it)
 cd .. && stellar contract build          # needs stellar-cli
 cargo test                               # the cost tests use the Wasm just built
 cargo test -p curb-pool costs -- --nocapture   # the cost table
+cargo test -p curb-demo-market costs -- --nocapture
 scripts/verify-deployed.sh               # the live contracts are this build
 ```
 
@@ -308,6 +418,7 @@ for id in curb-admin curb-issuer curb-keeper curb-lender-a curb-lender-b curb-ho
 done
 PUBLISHER=curb-keeper DEPLOYMENT=mine scripts/deploy.sh rapid    # writes deployments/mine.json
 DEPLOYMENT=mine scripts/seed.sh                                   # liquidity, reserve, one exit
+scripts/deploy-markets.sh mine                                    # the thin pair and the two lending markets
 scripts/keeper.sh mine                                            # NAV when due, crank when there is work
 cd web && VITE_DEPLOYMENT=mine npm run dev
 ```
@@ -320,12 +431,14 @@ contracts/
   nav-feed/     SEP-40 feed with publish guards
   issuer-desk/  MOCK transfer agent: weekly or rapid schedule, tickets, faucet
   pool/         Curb: exit, deposit, withdraw, crank, preflight, quote, state
+  demo-pair/    DEMO thin constant-product pair, the way the USTRY pair was
+  demo-market/  DEMO lending market, priced by the pair or by Curb: borrow, liquidate, cover
 web/
-  src/pages/    Home, Exit, Lend, Queue, Docs
-  src/lib/      pricing.ts and calendar.ts (ports of the contracts), Stellar clients, wallets
-  e2e/          flight.mjs (browser), cycle.mjs (on-chain follow-through), proof-report.mjs
+  src/pages/    Home, Exit, Lend, Queue, Collateral, Docs
+  src/lib/      pricing.ts, calendar.ts and replay.ts (ports of the contracts), Stellar clients, wallets
+  e2e/          flight.mjs (browser), cycle.mjs (on-chain follow-through), lending.mjs, proof-report.mjs
   test/         the shared-vector tests
-scripts/        deploy.sh, seed.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh, verify-deployed.sh
+scripts/        deploy.sh, seed.sh, deploy-markets.sh, publish-nav.sh, keeper.sh, heartbeat-watch.sh, verify-deployed.sh
 deployments/    live contract addresses
 docs/           SECURITY.md (risks, costs, mutation testing, deployed = built), screens
 .github/        ci.yml, heartbeat.yml (the clock), keeper.yml (every 10 min), proof.yml (hourly), mutants.yml
@@ -344,6 +457,9 @@ docs/           SECURITY.md (risks, costs, mutation testing, deployed = built), 
 | **T+1** | Cash arrives one business day after the redemption is struck. |
 | **Ticket** | The issuer desk's record of a redemption: shares, the NAV it was struck at, the USDC owed, and when it settles. |
 | **Crank** | A public function anyone may call to move the queue forward: hand shares to the desk, collect settled tickets. |
+| **Collateral factor** | The share of the collateral's value a market will lend: 90% in the demo markets. |
+| **Liquidation** | Selling a borrower's collateral to repay a loan that has grown past its limit. Anyone may do it, for a bonus. |
+| **Bad debt** | What a liquidation fails to repay. The market's lenders carry it. |
 | **Utilization** | How much of the pool's value is tied up in fund shares and open tickets rather than free USDC. |
 | **bps** | Basis points. 1 bp is 0.01%, so 4 bps on 100 USDC is 0.04 USDC. |
 | **SEP‑40** | Stellar's standard interface for price feeds. Curb's NAV feed implements it. |
@@ -359,15 +475,17 @@ Done:
 - Full exit, hand‑off and settlement cycles on‑chain, proved every hour.
 - Web app with its own pages for Exit, Lend and Queue, a test wallet and Stellar Wallets Kit.
 - Keeper every 10 minutes and the hourly proof run, both on GitHub Actions, kept on time by a heartbeat job.
+- The lending demo: two markets, one priced by a thin pair and one by Curb, the YieldBlox trade replayed and the same loan liquidated both ways, every hour on‑chain and from any visitor's wallet.
 
 Next:
 - Port to Stellar mainnet with tiny balances, behind the same declared mock fund.
-- Lending against fund shares, with Curb as the liquidation venue (Blend).
+- A real lending protocol on Curb: a Blend pool whose oracle reads the NAV feed and whose liquidators sell to Curb.
 
 Known limits, stated plainly:
 - The admin is one key. A production pool would put it behind a multisig and a timelock.
 - The keeper runs on GitHub Actions, plus a backup cron. If both stop for more than 26 hours, the guard halts exits until the next NAV print, which is the guard doing its job.
 - A real fund would publish NAV from its administrator. Here our script stands in for it.
+- The lending markets are demos, built to compare price sources: one collateral, one rate, no lender shares.
 
 ## License
 

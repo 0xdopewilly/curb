@@ -183,7 +183,7 @@ async function lab() {
   const curb = state?.results.find((r) => r.side === "curb");
   const pair = state?.results.find((r) => r.side === "pair");
   log("results", JSON.stringify(state?.results));
-  if (curb?.recovered !== "100%" || curb?.bad !== "0.00") {
+  if (parseFloat(curb?.recovered ?? "") !== 100 || curb?.bad !== "0.00") {
     log("FAIL Curb's liquidation did not repay in full");
     failures++;
   }

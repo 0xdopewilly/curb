@@ -345,7 +345,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           <code>{`git clone ${links.repo}
 cd curb
 
-# contracts: build and test (95 tests, including property tests)
+# contracts: build and test (106 tests, including property tests)
 stellar contract build
 cargo test
 

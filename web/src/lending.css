@@ -634,3 +634,15 @@
     padding: 26px;
   }
 }
+
+.result .big .unit,
+.m-duel-row .v b .unit {
+  font-size: 0.5em;
+  margin-left: 0.12em;
+  letter-spacing: 0;
+  vertical-align: 0.55em;
+  opacity: 0.85;
+}
+.replay-card .replay-proof {
+  margin-top: auto;
+}

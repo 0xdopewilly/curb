@@ -144,7 +144,8 @@ function CollateralModule({ now }: { now: number }) {
               {r.v ? (
                 <>
                   <b className="mi">
-                    <Ticker value={`${r.v.pct === 100 ? "100" : r.v.pct.toFixed(1)}%`} />
+                    <Ticker value={r.v.pct === 100 ? "100" : r.v.pct.toFixed(1)} />
+                    <span className="unit pm">%</span>
                   </b>{" "}
                   repaid{r.v.bad > 0n ? ` · ${money(r.v.bad)} USDC bad debt` : " · no bad debt"}
                 </>

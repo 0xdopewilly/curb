@@ -283,14 +283,15 @@ function fromProof(side: Record<string, string>, hash: string | undefined): Outc
   };
 }
 
-function Result({ side, o }: { side: "curb" | "pair"; o: Outcome }) {
+function Result({ side, o, mine = true }: { side: "curb" | "pair"; o: Outcome; mine?: boolean }) {
   const debt = o.liq.repaid + o.liq.bad_debt;
   const rec = pctOf(o.liq.repaid, debt);
   return (
     <div className={`result ${side}`}>
       <span className="k pm">{side === "curb" ? "THROUGH CURB, AT NAV" : "INTO THE THIN PAIR"}</span>
       <span className="big mi">
-        <Ticker value={`${rec.toFixed(rec === 100 ? 0 : 1)}%`} />
+        <Ticker value={rec.toFixed(rec === 100 ? 0 : 1)} />
+        <span className="unit pm">%</span>
       </span>
       <span className="u pm">of the loan recovered</span>
       <span className="loan-bar" aria-hidden="true">
@@ -311,7 +312,7 @@ function Result({ side, o }: { side: "curb" | "pair"; o: Outcome }) {
           </span>
         </div>
         <div>
-          <span className="k">Liquidator · back to you</span>
+          <span className="k">{mine ? "Liquidator · back to you" : "Liquidator · borrower"}</span>
           <span>
             {money(o.liq.bonus)} · {money(o.liq.refund)} USDC{side === "curb" ? ` + ${money(SHARES - o.liq.shares_sold)} sh` : ""}
           </span>
@@ -493,8 +494,8 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
         <div className="earlier">
           <span className="k pm">THE SAME LOAN IN THE LAST HOURLY RUN · {duration(Date.now() / 1000 - Date.parse(last!.started) / 1000)} AGO</span>
           <div className="results">
-            <Result side="curb" o={earlier.curb} />
-            <Result side="pair" o={earlier.pair} />
+            <Result side="curb" o={earlier.curb} mine={false} />
+            <Result side="pair" o={earlier.pair} mine={false} />
           </div>
         </div>
       )}
