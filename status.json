@@ -1,15 +1,15 @@
 {
-  "updated": "2026-12-17T21:38:42.714Z",
-  "runs": 56,
+  "updated": "2026-12-17T22:38:21.115Z",
+  "runs": 57,
   "passed": 53,
-  "cycles": 56,
-  "exits": 111,
-  "transactions": 2035,
+  "cycles": 57,
+  "exits": 113,
+  "transactions": 2068,
   "medianMinutes": 11.6,
   "last": {
-    "started": "2026-12-17T21:23:32.308Z",
-    "ok": true,
-    "actions": "https://github.com/0xdopewilly/curb/actions/runs/50160868373"
+    "started": "2026-12-17T22:23:26.458Z",
+    "ok": false,
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/50172140173"
   },
   "lending": {
     "started": "2026-12-17T21:23:32.308Z",
