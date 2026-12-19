@@ -18,11 +18,11 @@ Job: [`.github/workflows/proof.yml`](https://github.com/0xdopewilly/curb/blob/ma
 
 ## Totals
 
-Updated 2026-12-19 21:37 UTC.
+Updated 2026-12-19 22:37 UTC.
 
 | Runs | Passed | Full cycles proved | Exits paid | Transactions | Exit → USDC back in the pool (median) |
 |---|---|---|---|---|---|
-| 104 | 70 | 104 | 206 | 3675 | 11.4 min |
+| 105 | 70 | 105 | 208 | 3698 | 11.4 min |
 
 | Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Updated 2026-12-19 21:37 UTC.
 
 | Run (UTC) | Result | Demo exit | Lend | Withdraw | Ticket | Hand‑off to desk | Settled and collected | Exit → home | Fund hours exit |
 |---|---|---|---|---|---|---|---|---|---|
+| [2026-12-19 22:23](https://github.com/0xdopewilly/curb/actions/runs/50547408319) | FAIL · lending: Replay: borrow against the pair's price: Transaction simulati | [`5896efc6`](https://stellar.expert/explorer/testnet/tx/5896efc6ec75062de44faba90ae2e15053db8ab6e991a935a0b04efd6d46fb7f) | [`487db10b`](https://stellar.expert/explorer/testnet/tx/487db10b405595d2c1c92cc0b26d5462785e1b9721b016f774b52a310f291a17) | [`ce07bce3`](https://stellar.expert/explorer/testnet/tx/ce07bce3f8e78487069ccf601cbc87d5b9a82145c83cd3ad5ec0603c4962414e) | #210 | [`91b7b0b1`](https://stellar.expert/explorer/testnet/tx/91b7b0b184dc3affeb4a5d8e6d433a88657ef81a2edaf5ef17635d580ba69332) | [`9453a5d3`](https://stellar.expert/explorer/testnet/tx/9453a5d3ca881c810c962e541634bbe43b390e5ea569d1dfe792b7b6f378e466) 10.42 USDC | 11.4 min | [`c1255260`](https://stellar.expert/explorer/testnet/tx/c12552600ebc2043d6181a74c40d11296643297fffd339f451a036bd3ee8e48c) |
 | [2026-12-19 21:23](https://github.com/0xdopewilly/curb/actions/runs/50541421277) | FAIL · lending: Replay: borrow against the pair's price: Transaction simulati | [`71fc4cc1`](https://stellar.expert/explorer/testnet/tx/71fc4cc17e0db1f12e1af1f21a90cb091d0e6ba0a0844dc957fd42413be00c24) | [`13ccdc07`](https://stellar.expert/explorer/testnet/tx/13ccdc07a25a33d387871d32b071c017ac91a6615cccee2f36364aaee79515f9) | [`02ec49fd`](https://stellar.expert/explorer/testnet/tx/02ec49fdeca6242edeb6465d6bf472451562dc94712563e8fbbf3b127a4840f6) | #208 | [`c2f7ed83`](https://stellar.expert/explorer/testnet/tx/c2f7ed8331f54eaeecd9ce044ec4626c39b4b32f00f1a2b994dd0e016cd90225) | [`06e3a407`](https://stellar.expert/explorer/testnet/tx/06e3a407324254f290f2377b269dd6df44446d15680ea96ffaceeb270b6f99ef) 10.42 USDC | 11.5 min | [`b401963e`](https://stellar.expert/explorer/testnet/tx/b401963ede51670519a509e74743278152409b5f2e8a1197a8d9882fc9444d8d) |
 | [2026-12-19 20:23](https://github.com/0xdopewilly/curb/actions/runs/50535406118) | FAIL · Lend USDC: Cannot read properties of undefined (reading 'type') | [`29e98935`](https://stellar.expert/explorer/testnet/tx/29e989354f692c84dc093a783f9933915593b283eef0edb8a14231af77f10490) | – | – | #206 | [`92517cb7`](https://stellar.expert/explorer/testnet/tx/92517cb7c596631c93c0f9781fb9f314917740f82b55a5fab746cbc37b267f71) | [`6b1e2d7d`](https://stellar.expert/explorer/testnet/tx/6b1e2d7df0a25112eaaca65474406b2b853d69c8be54d16dcf04c2ace04c033e) 10.42 USDC | 11.6 min | – |
 | [2026-12-19 19:23](https://github.com/0xdopewilly/curb/actions/runs/50529342704) | FAIL · lending: Cannot read properties of undefined (reading 'type') | [`a94f6be2`](https://stellar.expert/explorer/testnet/tx/a94f6be27a3d74efae48f9e85c5d913973b8965a23540ddbf82117c0d7a5e6d8) | [`6a509609`](https://stellar.expert/explorer/testnet/tx/6a509609319c4354e0c9d70785c6e4d3278f105b46e2c245b179bd9976af092e) | [`772a7317`](https://stellar.expert/explorer/testnet/tx/772a731775515bf76800823f693673085e6094317adf04dad1b3e9609415a6d7) | #204 | [`02ba377a`](https://stellar.expert/explorer/testnet/tx/02ba377a92d1474a61f965dc69ba4511c8ab2e5946e3bee252c957d8759fc877) | [`2a441570`](https://stellar.expert/explorer/testnet/tx/2a441570c24239fdc1e1671ecb491a72659679cb8bea81e63089d61ddcc8fed5) 10.42 USDC | 11.4 min | [`f3dbb97f`](https://stellar.expert/explorer/testnet/tx/f3dbb97f7cb2555fc6ee1ba55f4b24bff5b9d40b6ee181ad3357596a6f844f06) |
