@@ -18,11 +18,11 @@ Job: [`.github/workflows/proof.yml`](https://github.com/0xdopewilly/curb/blob/ma
 
 ## Totals
 
-Updated 2026-12-20 09:37 UTC.
+Updated 2026-12-20 10:37 UTC.
 
 | Runs | Passed | Full cycles proved | Exits paid | Transactions | Exit → USDC back in the pool (median) |
 |---|---|---|---|---|---|
-| 116 | 70 | 116 | 229 | 3946 | 11.4 min |
+| 117 | 70 | 117 | 231 | 3969 | 11.4 min |
 
 | Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Updated 2026-12-20 09:37 UTC.
 
 | Run (UTC) | Result | Demo exit | Lend | Withdraw | Ticket | Hand‑off to desk | Settled and collected | Exit → home | Fund hours exit |
 |---|---|---|---|---|---|---|---|---|---|
+| [2026-12-20 10:23](https://github.com/0xdopewilly/curb/actions/runs/50612927853) | FAIL · lending: Replay: borrow against the pair's price: Transaction simulati | [`30f0a9a1`](https://stellar.expert/explorer/testnet/tx/30f0a9a1e479b5018350f5045fac49132552fda6fd960ea3572caa0369fcd9d4) | [`e6cc3a8c`](https://stellar.expert/explorer/testnet/tx/e6cc3a8c2e13d01adb6c29af2b300b55ea3152a588cd5da04087dbc37ee3ecc4) | [`089c8f7c`](https://stellar.expert/explorer/testnet/tx/089c8f7c9d3ff86d8ac8e5e08c33ace3c9c00c1570119671dd8c731aeba70be6) | #234 | [`602acfb9`](https://stellar.expert/explorer/testnet/tx/602acfb97c3e1a2a9c66f8551d686d24b4b48314b3805d300337b584cda5fd4f) | [`28a24c46`](https://stellar.expert/explorer/testnet/tx/28a24c465b0aaa8fd3fa144e20a32aa7b8130dc0902985d17f1df5634ebc8e05) 10.42 USDC | 11.3 min | [`7f793cea`](https://stellar.expert/explorer/testnet/tx/7f793cea5e99fa43ff3c030c1f12aff5239ba81801a46b7bb6987032ed4c8b13) |
 | [2026-12-20 09:23](https://github.com/0xdopewilly/curb/actions/runs/50607129530) | FAIL · Lend USDC: [object Object] | [`0275cae9`](https://stellar.expert/explorer/testnet/tx/0275cae97763f5573e87d21331ab888de09c3400810ddcfc22bf045036e508da) | – | – | #232 | [`bed0ef47`](https://stellar.expert/explorer/testnet/tx/bed0ef47f1ef5d5c3c43a88024f730ff0f41d91becaef41c3db8f11afd071320) | [`ad9a5e24`](https://stellar.expert/explorer/testnet/tx/ad9a5e2448fa98d0df0d90b8f45f2dc8fe8370d1f5edf2e37e03eba3bfc4d6d9) 10.42 USDC | 11.6 min | – |
 | [2026-12-20 08:23](https://github.com/0xdopewilly/curb/actions/runs/50601454920) | FAIL · lending: Replay: borrow against the pair's price: Transaction simulati | [`e70dec01`](https://stellar.expert/explorer/testnet/tx/e70dec01bb2f7abe064da244a9d5f7aa20cfb416d4595f9b5b1f43858eadfd10) | [`8c75f0f8`](https://stellar.expert/explorer/testnet/tx/8c75f0f8b10321d71f2c0a56d2bf02a46d1444ec96ca506189ae19b8f9c7fe7c) | [`bc5fb1b1`](https://stellar.expert/explorer/testnet/tx/bc5fb1b139edb049fff2ea6b1f07d6e742325b743b8f2f20fda348a00f7cf355) | #230 | [`8273fe6e`](https://stellar.expert/explorer/testnet/tx/8273fe6e10e5d13c864c7268737a691bd62a6f90db594f3d86e7d367062e7b7c) | [`b27876d9`](https://stellar.expert/explorer/testnet/tx/b27876d9ca6575155b6b57ad822e0abc15d17bab40fbcb05f2be23342ea92f95) 10.42 USDC | 11.3 min | [`fbc1dbaf`](https://stellar.expert/explorer/testnet/tx/fbc1dbaf5c705bdc00213fa367b7efef64c2def694d12559ccb80c6553758e05) |
 | [2026-12-20 07:23](https://github.com/0xdopewilly/curb/actions/runs/50596084718) | FAIL · lending: Replay: borrow against the pair's price: Transaction simulati | [`c77582f2`](https://stellar.expert/explorer/testnet/tx/c77582f2d8b20976aa70a691a0714ac880cb3dd281fada69f3f5ce85923d375f) | [`bf1bd17c`](https://stellar.expert/explorer/testnet/tx/bf1bd17ced0f0aeb7ea0b3034ed6e94ade986424124ee1834069636ab186293a) | [`8d7f5bba`](https://stellar.expert/explorer/testnet/tx/8d7f5bbaea81bc9ba74cd6c09009334b7fb44ce245d8f732462cc881a405d3e9) | #228 | [`384b3d9f`](https://stellar.expert/explorer/testnet/tx/384b3d9f4a26ab9490787f9cd18dc53d45aa9a5ce2d80d4026df61fe13eab0ae) | [`e0643432`](https://stellar.expert/explorer/testnet/tx/e06434329fd7c9b679a9265f4bc9aa703bf318a851723918bf564ebb1060f013) 10.42 USDC | 11.4 min | [`51a3dd06`](https://stellar.expert/explorer/testnet/tx/51a3dd06786a6dba4c1a656dbbbdcbdc09e6e84e70e82338775eaa14b000b6c2) |
