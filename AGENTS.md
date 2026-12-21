@@ -47,7 +47,7 @@ node e2e/proof-report.mjs <dir>                       # runs.jsonl -> README.md 
 ## Scheduled jobs
 
 - `.github/workflows/heartbeat.yml` is the clock: GitHub's cron dropped most runs, so it holds one runner, dispatches the two jobs below on time, and hands over to its successor every ~5h40m. Cancel the running heartbeat to stop the chain. A local cron restarts it if nothing is queued.
-- `.github/workflows/keeper.yml` every 10 minutes: `scripts/keeper.sh` (NAV when due, crank when there is work; liquidates any demo loan past its limit and covers the bad debt that leaves in the pair-priced market, keeping 100 USDC, then puts the demo pair back at NAV when it is more than 50 bps off). Uses the `CURB_KEEPER_SECRET` testnet key, which is also the pair's admin.
+- `.github/workflows/keeper.yml` every 10 minutes: `scripts/keeper.sh` (NAV when due, crank when there is work; liquidates any demo loan past its limit and covers whatever bad debt is on a market's books, keeping 100 USDC, then puts the demo pair back at NAV when it is more than 50 bps off; it reads the markets' events in 10,000-ledger windows, the most the RPC searches per query, and leaves loans and trades younger than 15 minutes to the visitor or proof run that made them). Uses the `CURB_KEEPER_SECRET` testnet key, which is also the pair's admin.
 - `.github/workflows/proof.yml` hourly: the proof run against production (the visitor flow, the exit's settlement, `lending.mjs`, and the Collateral page), logged to the `proof` branch. No secrets. Pushes only to `proof`.
 
 ## Environment
