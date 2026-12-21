@@ -112,10 +112,9 @@ async function findOnChain(hash: string, ms: number) {
  * signed envelope once, which can only land once) before calling it a failure.
  */
 export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
+  let sent: Awaited<ReturnType<AssembledTransaction<T>["signAndSend"]>>;
   try {
-    const sent = await tx.signAndSend();
-    const hash = sent.sendTransactionResponse?.hash ?? "";
-    return { hash, result: sent.result };
+    sent = await tx.signAndSend();
   } catch (e) {
     const signed = tx.signed;
     if (!signed || !isNetworkError(e)) throw e;
@@ -132,6 +131,30 @@ export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
     if (found?.status === rpc.Api.GetTransactionStatus.FAILED) throw new Error("The transaction failed on-chain.");
     throw e;
   }
+  const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
+  try {
+    return { hash, result: sent.result };
+  } catch (e) {
+    // It landed, but some RPC answers leave the return value out of a
+    // successful transaction. Ask again rather than report a failure.
+    const value = await returnValueOf(hash);
+    if (value) return { hash, result: tx.options.parseResultXdr(value) };
+    throw e;
+  }
+}
+
+async function returnValueOf(hash: string) {
+  for (let i = 1; hash && i <= 6; i++) {
+    await pause(1_500 * i);
+    try {
+      const r = await server.getTransaction(hash);
+      if (r.status === rpc.Api.GetTransactionStatus.SUCCESS && r.returnValue) return r.returnValue;
+      if (r.status === rpc.Api.GetTransactionStatus.FAILED) return null;
+    } catch {
+      /* keep asking */
+    }
+  }
+  return null;
 }
 
 /** Builds, signs and submits a classic transaction, with the same recovery as {@link send}. */

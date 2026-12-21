@@ -108,11 +108,29 @@ try {
   async function step(label, build, note = () => "") {
     const sent = await retry(async () => (await build()).signAndSend(), label, 4);
     const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
-    const value = sent.result;
+    const value = await resultOf(sent, hash, label);
     const msg = note(value);
     result.steps.push({ label, ok: true, tx: hash, msg });
     log(`${label}${msg ? `: ${msg}` : ""}  ${hash?.slice(0, 8)}`);
     return value;
+  }
+  /**
+   * The call's return value. Some RPC answers leave it out of a successful
+   * transaction's meta, and the SDK then fails reading it; the transaction
+   * has landed, so ask again instead of stopping halfway through a run.
+   */
+  async function resultOf(sent, hash, label) {
+    try {
+      return sent.result;
+    } catch (e) {
+      for (let i = 1; hash && i <= 6; i++) {
+        await sleep(2_000 * i);
+        const r = await server.getTransaction(hash).catch(() => null);
+        if (r?.status === "FAILED") throw new Error(`${label}: failed on chain (${hash})`);
+        if (r?.status === "SUCCESS" && r.returnValue) return sent.assembled.options.parseResultXdr(r.returnValue);
+      }
+      throw new Error(`${label}: landed (${hash}) but its result could not be read: ${e.message ?? e}`);
+    }
   }
   /** A read: simulated, nothing signed. */
   const view = async (build) => (await retry(build, "read")).result;
