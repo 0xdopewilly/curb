@@ -164,6 +164,8 @@ A job, [`.github/workflows/proof.yml`](.github/workflows/proof.yml), runs every 
 
 Each run appends its transaction hashes to [`runs.jsonl`](https://github.com/0xdopewilly/curb/blob/proof/runs.jsonl) on the `proof` branch and rewrites the [proof page](https://github.com/0xdopewilly/curb/tree/proof): totals, then a row per run linking every transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs no rights. The scripts are [`web/e2e/flight.mjs`](web/e2e/flight.mjs), [`web/e2e/cycle.mjs`](web/e2e/cycle.mjs) and [`web/e2e/lending.mjs`](web/e2e/lending.mjs), and you can run them yourself.
 
+The proof has caught a real outage. From 16 to 21 Dec the lending demo failed in most runs: an RPC answer sometimes left out a transaction's return value, which stopped runs with their loans open, and the keeper that should have closed those loans could not see them, because the RPC searches only about 14 hours of events per query. Both are fixed, the stuck loans are closed, and the [proof page](https://github.com/0xdopewilly/curb/tree/proof#incidents) explains it in full. The failed runs stay in the log.
+
 Hourly runs use no DEX liquidity: a run's USDC comes from its own exit. Each exit is 10 shares, so a month of runs uses a small part of the mock desk's cash reserve. The lending runs send their leftover USDC back to the desk.
 
 ### Live contracts

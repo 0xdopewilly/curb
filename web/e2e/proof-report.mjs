@@ -44,6 +44,9 @@ const px = (x) => (Number(x) / 1e14).toFixed(2);
 const curbLiquidations = lent.length;
 const curbBadDebt = lent.reduce((n, r) => n + Number(r.lending.loan?.curb?.bad_debt ?? 0), 0);
 const ltx = (r, re) => r.lending?.steps?.find((s) => re.test(s.label))?.tx;
+// The lending demo's outage, 16 to 21 Dec 2026 (see Incidents below).
+const outage = runs.filter((r) => !passed(r) && r.started >= "2026-12-16" && r.started < "2026-12-21T11:00");
+const outageLending = outage.filter((r) => r.lending?.ok === false || r.page?.ok === false).length;
 
 function result(r) {
   if (passed(r)) return "pass";
@@ -113,6 +116,15 @@ Updated ${when(updated)} UTC.
 | Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
 |---|---|---|---|
 | ${curbLiquidations} | ${usd(curbBadDebt)} USDC | ${lent.length} | ${usd(lent.reduce((n, r) => n + Number(r.lending.loan?.dex?.bad_debt ?? 0), 0))} USDC |
+
+## Incidents
+
+**16 to 21 Dec 2026: the lending demo broke, and the proof caught it.** ${outage.length} runs in those days failed: ${outageLending} in the lending demo or the Collateral page's lab${outage.length > outageLending ? `, and ${outage.length - outageLending} on the Lend step, from the first bug below` : ""}. Two bugs, both fixed on 21 Dec:
+
+1. Now and then the RPC answered a successful transaction without its return value, and the SDK failed reading it. The run stopped there, its loan still open. The app and the script now look the transaction up again ([\`96bf141\`](${REPO}/commit/96bf141)).
+2. The keeper, which closes loans left open like that, read the markets' events from their first ledger, but the RPC searches at most 10,000 ledgers (about 14 hours) per query. After the first day it saw no loans at all. Open loans and their bad debt piled up until the markets had no USDC left to lend, and from 19 Dec every lending run failed. The keeper now reads the last three days in 10,000‑ledger windows, covers any bad debt on the books, and leaves loans younger than 15 minutes to whoever opened them ([\`d9c2599\`](${REPO}/commit/d9c2599)). It then closed the stuck loans: the 15 in the Curb‑priced market were all repaid in full.
+
+The failed runs stay in the log as they happened.
 
 ## Runs, newest first
 
