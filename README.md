@@ -18,11 +18,11 @@ Job: [`.github/workflows/proof.yml`](https://github.com/0xdopewilly/curb/blob/ma
 
 ## Totals
 
-Updated 2026-12-22 16:38 UTC.
+Updated 2026-12-22 17:38 UTC.
 
 | Runs | Passed | Full cycles proved | Exits paid | Transactions | Exit → USDC back in the pool (median) |
 |---|---|---|---|---|---|
-| 171 | 98 | 171 | 339 | 5697 | 11.4 min |
+| 172 | 98 | 172 | 341 | 5731 | 11.4 min |
 
 | Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
 |---|---|---|---|
@@ -41,6 +41,7 @@ The failed runs stay in the log as they happened.
 
 | Run (UTC) | Result | Demo exit | Lend | Withdraw | Ticket | Hand‑off to desk | Settled and collected | Exit → home | Fund hours exit |
 |---|---|---|---|---|---|---|---|---|---|
+| [2026-12-22 17:23](https://github.com/0xdopewilly/curb/actions/runs/51122029405) | FAIL · lending: Liquidate through Curb at NAV: failed on chain (4e47197beeefc | [`940e58e0`](https://stellar.expert/explorer/testnet/tx/940e58e0f15273207b298431673cbdc83feeaa0fb28885cbd74c34ce16f3d803) | [`800d011f`](https://stellar.expert/explorer/testnet/tx/800d011f8d21aaf57aefb5c8b5d51a13ebd08d5b71537acd4b09a1f5f07d1aab) | [`01819abd`](https://stellar.expert/explorer/testnet/tx/01819abd190b5d7afb911e4ef167b0498eee0cac8755c96e15e62ce3d051d8f0) | #345 | [`5f2ff1b9`](https://stellar.expert/explorer/testnet/tx/5f2ff1b98b9f14485ef8ea2e07964798fce2744a99d87111c904a8b01865e973) | [`b78deb1f`](https://stellar.expert/explorer/testnet/tx/b78deb1f16c7e3c5791f0af27fe5d558851e61f702b710f55d4be562822a4875) 10.42 USDC | 11.6 min | [`91049803`](https://stellar.expert/explorer/testnet/tx/910498037ef3e12622807a2e71e5f684087d5a1285ae0a5f361ff09f132b99da) |
 | [2026-12-22 16:23](https://github.com/0xdopewilly/curb/actions/runs/51108516957) | pass | [`a65c48d0`](https://stellar.expert/explorer/testnet/tx/a65c48d0ad0c3eca2dcff4f9e3cf323c43e32a48ea0b1a1b3b4803e075ef6037) | [`95567783`](https://stellar.expert/explorer/testnet/tx/95567783359f9a9bd395e4b788d328fa4e5e5da507cb323ffd856fbb8485761b) | [`40d6aa45`](https://stellar.expert/explorer/testnet/tx/40d6aa45896896887206aaf100762200b1daec7eb8c1921ac72aff4112a3957b) | #343 | [`ab4d40dc`](https://stellar.expert/explorer/testnet/tx/ab4d40dc314f5d3a46030c69291ffc08f8557325052befbe53d7045ec2b6246d) | [`96a2bcb6`](https://stellar.expert/explorer/testnet/tx/96a2bcb6faae66df3e87b8081aad7690ed2afe95c738efccf3ccd5b5e8a745fe) 10.42 USDC | 11.6 min | [`35f4982c`](https://stellar.expert/explorer/testnet/tx/35f4982c787fbb9dca9c9b0ca2df296d0635948b74f2ec72776458bfa1dfc6d1) |
 | [2026-12-22 15:23](https://github.com/0xdopewilly/curb/actions/runs/51094764161) | pass | [`8f8ccd92`](https://stellar.expert/explorer/testnet/tx/8f8ccd9295f401ca14faba70ce88d84d2edaa56a57109d196ac5829ef3801104) | [`a172d807`](https://stellar.expert/explorer/testnet/tx/a172d807f7ccba025bace24da4c56bb1dab88b1a6733ced60474ff190635beaf) | [`0ed9be24`](https://stellar.expert/explorer/testnet/tx/0ed9be24679bde233994653b57bbc8c13e97e644a1e5159669b439aebc771396) | #341 | [`2222d771`](https://stellar.expert/explorer/testnet/tx/2222d771dafab53e8f03574eae715bcb35d506f0a0a75ee2f6526297a282bbc8) | [`90353a40`](https://stellar.expert/explorer/testnet/tx/90353a401cabe22e0b9ce5b6091d526c6da84ad28c0ce2c5a994bd360a068072) 10.42 USDC | 11.4 min | [`363f8e40`](https://stellar.expert/explorer/testnet/tx/363f8e40a5b6161feb216b52e4e82aea4f2bf16dc30f67fce919c0c8bce313dc) |
 | [2026-12-22 14:23](https://github.com/0xdopewilly/curb/actions/runs/51081212839) | pass | [`e12ba463`](https://stellar.expert/explorer/testnet/tx/e12ba46356206cb7f058f92d352872f15d4a7549a49f51927d2b0dafcc20fb45) | [`223333b2`](https://stellar.expert/explorer/testnet/tx/223333b2d8afbedbe49888d902b61f395f6cb2cfa60005415b67cc0d218fd7fa) | [`f185571a`](https://stellar.expert/explorer/testnet/tx/f185571a6f31708c2d84249ea84c925dc84bf497240c63ef636713d635f6e449) | #339 | [`d8f06061`](https://stellar.expert/explorer/testnet/tx/d8f06061bca3d4a58c0c114621be2b64edc9fc69da57e7e3db63fbec0cfbaa24) | [`2e402adc`](https://stellar.expert/explorer/testnet/tx/2e402adcd4854da2880a5fbc202f271ed890ad9e7b9a20ea9226f5d656ad22eb) 10.42 USDC | 11.6 min | [`8c863d11`](https://stellar.expert/explorer/testnet/tx/8c863d117c86a8d9f746c43474761a315b4afb407a4be5092ba1dcefd627ee6e) |
