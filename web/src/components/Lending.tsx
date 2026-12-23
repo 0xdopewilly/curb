@@ -5,13 +5,13 @@ import { useState } from "react";
 import { fundLabel, useDeployment } from "../config";
 import type { Liquidation, Loan } from "../contracts/market";
 import { Verdict } from "../contracts/pool";
-import { prepare, useActions } from "../hooks/useActions";
+import { submit, useActions } from "../hooks/useActions";
 import { useAccount, type PoolView } from "../hooks/useChain";
 import { useLendingProof, useLoans, useMarketActivity, type LendingView, type MarketRow } from "../hooks/useLending";
 import { explain } from "../lib/errors";
 import { compact, duration, money, short } from "../lib/format";
 import { replay, usdcToBuy } from "../lib/replay";
-import { explorer, lendingClients, readLending, send } from "../lib/stellar";
+import { explorer, lendingClients, readLending } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 import { Flap, Skel, Swap, Ticker } from "./motion";
 
@@ -367,7 +367,7 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
     const tx = async <T,>(key: string, build: () => Promise<AssembledTransaction<T>>, note?: (r: T) => string) => {
       at = key;
       mark(key, { state: "run" });
-      const sent = await send(await prepare(build));
+      const sent = await submit(build);
       mark(key, { state: "done", tx: sent.hash, note: note?.(sent.result) });
       return sent;
     };
@@ -420,14 +420,14 @@ export function Lab({ lending, pool }: { lending: LendingView | undefined; pool:
       // shares Curb did not need.
       at = "tidy";
       mark("tidy", { state: "run" });
-      if (p.result.bad_debt > 0n) await send(await prepare(() => lc.dex.cover({ from: me, amount: p.result.bad_debt })));
+      if (p.result.bad_debt > 0n) await submit(() => lc.dex.cover({ from: me, amount: p.result.bad_debt }));
       const r = (await rd.pair.reserves()).result;
       const buy = usdcToBuy(r, r.fund - startPair.fund, lending.pair.feeBps);
       ctx = "pair";
-      if (buy > 0n) await send(await prepare(() => lc.pair.buy({ trader: me, usdc_in: buy, min_shares: 0n })));
+      if (buy > 0n) await submit(() => lc.pair.buy({ trader: me, usdc_in: buy, min_shares: 0n }));
       ctx = "market";
       const left = (await loan("curb")).collateral;
-      if (left > 0n) await send(await prepare(() => lc.curb.withdraw({ borrower: me, shares: left })));
+      if (left > 0n) await submit(() => lc.curb.withdraw({ borrower: me, shares: left }));
       mark("tidy", { state: "done", note: "bad debt covered, pair restored, shares back" });
     } catch (e) {
       mark(at, { state: "fail" });

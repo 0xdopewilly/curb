@@ -4,7 +4,8 @@ import { useCallback, useState } from "react";
 import { useToast } from "../components/Toasts";
 import { network, useDeployment } from "../config";
 import { explain } from "../lib/errors";
-import { clients, explorer, fundAsset, horizon, isNetworkError, send, sendClassic, usdcAsset, type Signer } from "../lib/stellar";
+import type { contract } from "@stellar/stellar-sdk";
+import { clients, explorer, FailedOnChain, fundAsset, horizon, isNetworkError, send, sendClassic, usdcAsset, type Signer } from "../lib/stellar";
 import { useWallet } from "../lib/wallet";
 
 export type ActionKey = "fund" | "trust" | "faucet" | "usdc" | "exit" | "deposit" | "withdraw" | "crank";
@@ -22,6 +23,22 @@ export async function prepare<T>(build: () => Promise<T>): Promise<T> {
       const transient = isNetworkError(e) || e instanceof TypeError || /account not found/i.test(String(e));
       if (!transient || attempt === 2) throw e;
       await new Promise((r) => setTimeout(r, 1_200 * (attempt + 1)));
+    }
+  }
+}
+
+/**
+ * Prepares, signs and sends one contract call. A call that simulated cleanly
+ * and then failed on chain nearly always ran short of rent: a contract's
+ * lifetime crossed its extension threshold between simulating and applying.
+ * Nothing changed but the fee, so simulate again and resend, up to twice.
+ */
+export async function submit<T>(build: () => Promise<contract.AssembledTransaction<T>>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send(await prepare(build));
+    } catch (e) {
+      if (!(e instanceof FailedOnChain) || attempt === 2) throw e;
     }
   }
 }
@@ -106,7 +123,7 @@ export function useActions() {
   const claimShares = () =>
     run(
       "faucet",
-      async (s) => send(await prepare(() => clients(s, deployment).desk.faucet({ holder: s.address }))),
+      async (s) => submit(() => clients(s, deployment).desk.faucet({ holder: s.address })),
       () => "The transfer agent approved you and sent 1,000 demo fund shares.",
       "desk",
     );
@@ -141,28 +158,28 @@ export function useActions() {
   const exit = (shares: bigint, minOut: bigint) =>
     run(
       "exit",
-      async (s) => send(await prepare(() => clients(s, deployment).pool.exit({ holder: s.address, shares, min_out: minOut }))),
+      async (s) => submit(() => clients(s, deployment).pool.exit({ holder: s.address, shares, min_out: minOut })),
       () => "Escaped. USDC is in your wallet.",
     );
 
   const deposit = (assets: bigint, minShares: bigint) =>
     run(
       "deposit",
-      async (s) => send(await prepare(() => clients(s, deployment).pool.deposit({ lender: s.address, assets, min_shares: minShares }))),
+      async (s) => submit(() => clients(s, deployment).pool.deposit({ lender: s.address, assets, min_shares: minShares })),
       () => "You are fuelling the pool.",
     );
 
   const withdraw = (shares: bigint, minAssets: bigint) =>
     run(
       "withdraw",
-      async (s) => send(await prepare(() => clients(s, deployment).pool.withdraw({ lender: s.address, shares, min_assets: minAssets }))),
+      async (s) => submit(() => clients(s, deployment).pool.withdraw({ lender: s.address, shares, min_assets: minAssets })),
       () => "Withdrawn to your wallet.",
     );
 
   const crank = () =>
     run(
       "crank",
-      async (s) => send(await prepare(() => clients(s, deployment).pool.crank())),
+      async (s) => submit(() => clients(s, deployment).pool.crank()),
       (r) =>
         r.settled > 0
           ? `Splashdown: collected ${r.settled} ticket${r.settled > 1 ? "s" : ""} from the issuer desk.`

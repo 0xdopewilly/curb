@@ -43,6 +43,11 @@ const usd = (x) => (Number(x) / 1e7).toFixed(2);
 const price = (x) => (Number(x) / 1e14).toFixed(4);
 
 const result = { deployment: DEPLOYMENT, started: new Date().toISOString(), ok: false, steps: [] };
+class FailedOnChain extends Error {
+  constructor(label, hash) {
+    super(`${label}: failed on chain (${hash})`);
+  }
+}
 function finish(code) {
   result.finished = new Date().toISOString();
   result.seconds = Math.round((Date.now() - t0) / 1000);
@@ -104,11 +109,26 @@ try {
     client(dep.usdc.contract, "USDC"),
   ]);
 
-  /** Simulates, signs and sends one call; records it as a step. */
+  /**
+   * Simulates, signs and sends one call; records it as a step. A call that
+   * simulated cleanly and then failed on chain nearly always ran short of
+   * rent: a contract's lifetime crossed its extension threshold between
+   * simulating and applying. Nothing changed but the fee, so simulate again.
+   */
   async function step(label, build, note = () => "") {
-    const sent = await retry(async () => (await build()).signAndSend(), label, 4);
-    const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
-    const value = await resultOf(sent, hash, label);
+    let sent, hash, value;
+    for (let attempt = 1; ; attempt++) {
+      sent = await retry(async () => (await build()).signAndSend(), label, 4);
+      hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
+      try {
+        if (sent.getTransactionResponse?.status === "FAILED") throw new FailedOnChain(label, hash);
+        value = await resultOf(sent, hash, label);
+        break;
+      } catch (e) {
+        if (!(e instanceof FailedOnChain) || attempt === 3) throw e;
+        log(`${label}: failed on chain (${hash?.slice(0, 8)}), simulating again`);
+      }
+    }
     const msg = note(value);
     result.steps.push({ label, ok: true, tx: hash, msg });
     log(`${label}${msg ? `: ${msg}` : ""}  ${hash?.slice(0, 8)}`);
@@ -126,7 +146,7 @@ try {
       for (let i = 1; hash && i <= 6; i++) {
         await sleep(2_000 * i);
         const r = await server.getTransaction(hash).catch(() => null);
-        if (r?.status === "FAILED") throw new Error(`${label}: failed on chain (${hash})`);
+        if (r?.status === "FAILED") throw new FailedOnChain(label, hash);
         if (r?.status === "SUCCESS" && r.returnValue) return sent.assembled.options.parseResultXdr(r.returnValue);
       }
       throw new Error(`${label}: landed (${hash}) but its result could not be read: ${e.message ?? e}`);

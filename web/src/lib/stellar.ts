@@ -88,6 +88,19 @@ const NETWORK_ERROR = /failed to fetch|fetch failed|network ?error|err_network|l
 /** True when a call failed on the wire, not because the network refused it. */
 export const isNetworkError = (e: unknown) => NETWORK_ERROR.test(e instanceof Error ? e.message : String(e));
 
+/**
+ * The transaction was applied and failed. Nothing changed but the fee, so the
+ * same call may be simulated again and resent.
+ */
+export class FailedOnChain extends Error {
+  constructor(readonly hash: string) {
+    super("The transaction failed on-chain.");
+  }
+}
+
+/** The SDK gave up waiting for the ledger; the transaction may still land. */
+const stillPending = (e: unknown) => /Waited \d+ seconds for transaction/.test(e instanceof Error ? e.message : String(e));
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -117,7 +130,7 @@ export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
     sent = await tx.signAndSend();
   } catch (e) {
     const signed = tx.signed;
-    if (!signed || !isNetworkError(e)) throw e;
+    if (!signed || !(isNetworkError(e) || stillPending(e))) throw e;
     const hash = hex(signed.hash());
     let found = await findOnChain(hash, 8_000);
     if (!found) {
@@ -128,10 +141,11 @@ export async function send<T>(tx: AssembledTransaction<T>): Promise<Sent<T>> {
       const value = found.returnValue;
       return { hash, result: (value ? tx.options.parseResultXdr(value) : undefined) as T };
     }
-    if (found?.status === rpc.Api.GetTransactionStatus.FAILED) throw new Error("The transaction failed on-chain.");
+    if (found?.status === rpc.Api.GetTransactionStatus.FAILED) throw new FailedOnChain(hash);
     throw e;
   }
   const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
+  if (sent.getTransactionResponse?.status === rpc.Api.GetTransactionStatus.FAILED) throw new FailedOnChain(hash);
   try {
     return { hash, result: sent.result };
   } catch (e) {
