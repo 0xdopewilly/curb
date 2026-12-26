@@ -9,6 +9,7 @@ import "@fontsource/host-grotesk/700.css";
 import "./styles.css";
 import "./depth.css";
 import "./lending.css";
+import "./blend.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";

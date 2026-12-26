@@ -21,3 +21,4 @@ dist/
 *:Zone.Identifier
 *.log
 .env*
+__pycache__/

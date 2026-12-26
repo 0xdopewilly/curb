@@ -27,6 +27,22 @@ export interface Deployment {
     pairAdmin: string;
     startLedger: number;
   };
+  /** Blend's own lending pool on this fund (scripts/blend-deploy.sh), when deployed. */
+  blend?: {
+    pool: string;
+    /** contracts/blend-oracle: the fund at NAV, USDC at one. */
+    blendOracle: string;
+    backstop: string;
+    factory: string;
+    emitter: string;
+    comet: string;
+    backstopToken: string;
+    admin: string;
+    deployedAt: string;
+    startLedger: number;
+    /** The Wasm hash each Blend contract runs: Blend's published builds. */
+    wasm: Record<string, string>;
+  };
 }
 
 const deployments = import.meta.glob<Deployment>("../../deployments/*.json", {
@@ -38,6 +54,9 @@ const deployments = import.meta.glob<Deployment>("../../deployments/*.json", {
 export type Clock = Deployment["schedule"];
 
 const testnet = Object.values(deployments).filter((d) => d.network === "testnet");
+/** The deployment with Blend's pool on it (the fund-hours clock), whatever clock is on screen. */
+export const blendDeployment: Deployment | undefined = testnet.find((d) => d.blend);
+
 export const clocks: Clock[] = (["weekly", "rapid"] as const).filter((c) => testnet.some((d) => d.schedule === c));
 
 function choose(): Deployment {

@@ -603,7 +603,7 @@ export function PlugIn() {
           <span className="t mi">Liquidate at NAV</span>
           <span className="body">
             Sell collateral with Curb’s <code>exit</code>: USDC at NAV minus the fee, in the same transaction, at 3 a.m. on a
-            Sunday. No order book to walk, no auction to wait for.
+            Sunday. On Blend, a liquidator sells what it takes from Blend’s auction (see <a href="/blend">On Blend</a>).
           </span>
         </li>
         <li>

@@ -1,0 +1,284 @@
+/* On Blend: Blend's own pool, priced by Curb's NAV feed.
+   Same tones as the Collateral page: Curb yellow, the pair's orange. */
+
+/* --------------------------------------------------------------- auction */
+
+.auction {
+  position: relative;
+  overflow: hidden;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+.auction::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 0% 100%, var(--curb-soft), transparent 70%),
+    radial-gradient(50% 70% at 100% 100%, var(--pair-soft), transparent 70%);
+}
+.auction > * {
+  position: relative;
+}
+.auction-lede {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.track {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.track .tick {
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.track .tick-label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  fill: var(--muted);
+}
+.track .lot,
+.track .bid {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: track-draw 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.track .lot {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 8px var(--glow-accent));
+}
+.track .bid {
+  stroke: var(--pair);
+  animation-delay: 0.25s;
+  opacity: 0.9;
+}
+.track .hatch {
+  stroke: var(--pair);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+.track .lost {
+  fill: url(#hatch);
+  stroke: var(--pair);
+  stroke-width: 1;
+  opacity: 0;
+  animation: fade-in 0.8s ease 1.4s forwards;
+}
+.track .mark line {
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+}
+.track .mark circle {
+  stroke-width: 2;
+  fill: var(--bg);
+}
+.track .mark.curb line,
+.track .mark.curb circle {
+  stroke: var(--accent);
+}
+.track .mark.curb circle {
+  fill: var(--accent);
+}
+.track .mark.pair line,
+.track .mark.pair circle {
+  stroke: var(--pair);
+}
+.track .mark {
+  opacity: 0;
+  animation: fade-in 0.6s ease 1.2s forwards;
+}
+.track .mark.now line {
+  stroke: var(--ink);
+  stroke-dasharray: none;
+  stroke-width: 2;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes track-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.track-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.track-legend .lg::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 2px;
+}
+.track-legend .lot::before {
+  background: var(--accent);
+}
+.track-legend .bid::before {
+  background: var(--pair);
+}
+.track-legend .now::before {
+  background: var(--ink);
+  width: 3px;
+  height: 12px;
+}
+
+.outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line-2);
+  background: var(--chip);
+}
+.outcome .k {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+.outcome .v {
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+.outcome .u {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.outcome.curb {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.outcome.curb .k,
+.outcome.curb .v {
+  color: var(--accent-ink);
+}
+.outcome.curb .v {
+  text-shadow: 0 0 28px var(--glow-accent);
+}
+.outcome.pair {
+  border-color: color-mix(in srgb, var(--pair) 45%, transparent);
+}
+.outcome.pair .k,
+.outcome.pair .v {
+  color: var(--pair);
+}
+.outcome a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ pool */
+
+.blend-pool {
+  gap: 20px;
+}
+.blend-tag {
+  color: var(--accent-ink);
+}
+.blend-price {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.blend-price .k {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.blend-price .v {
+  font-size: clamp(34px, 4.6vw, 54px);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+  text-shadow: 0 0 28px var(--glow-accent);
+}
+.blend-price .u {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.blend-price a,
+.blend-code a {
+  color: inherit;
+}
+.blend-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  border-top: 1px solid var(--line-2);
+  padding-top: 16px;
+  font-size: 12px;
+}
+.blend-code .k {
+  flex-basis: 100%;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.blend-code .hash {
+  display: inline-flex;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--chip);
+  text-decoration: none;
+}
+.blend-code .hash span:first-child {
+  color: var(--muted);
+}
+.blend-code .u {
+  flex-basis: 100%;
+  color: var(--ink-2);
+}
+
+@media (max-width: 760px) {
+  .outcomes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track .lot,
+  .track .bid {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .track .lost,
+  .track .mark {
+    animation: none;
+    opacity: 1;
+  }
+}

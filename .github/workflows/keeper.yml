@@ -1,7 +1,8 @@
 name: keeper
 
-# Keeps the live testnet demo running: publishes the day's NAV when it is due
-# and cranks the queue when there is work (scripts/keeper.sh). The key is
+# Keeps the live testnet demo running: publishes the day's NAV when it is due,
+# cranks the queue when there is work, closes demo loans past their limit and
+# fills Blend liquidation auctions (scripts/keeper.sh). The key is
 # curb-keeper's, a testnet account that can only publish the demo NAV; the
 # crank itself is permissionless. heartbeat.yml dispatches it every 10 minutes;
 # the cron below is a fallback.
@@ -21,7 +22,7 @@ permissions:
 jobs:
   keep:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: stellar-cli
@@ -38,4 +39,6 @@ jobs:
           printf 'secret_key = "%s"\n' "$SECRET" > "$HOME/.config/stellar/identity/curb-keeper.toml"
           stellar keys address curb-keeper
       - name: keep
+        env:
+          MAX_WAIT: "240" # waits at most 4 minutes for a Blend auction's block
         run: scripts/keeper.sh

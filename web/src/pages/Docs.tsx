@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useIndicator } from "../components/motion";
-import { fundLabel, links, useDeployment } from "../config";
+import { blendDeployment, fundLabel, links, useDeployment } from "../config";
 import { explorer } from "../lib/stellar";
 
 const SECTIONS = [
@@ -10,6 +10,7 @@ const SECTIONS = [
   ["guard", "The NAV guard"],
   ["lenders", "Lenders"],
   ["collateral", "Collateral at NAV"],
+  ["blend", "On Blend"],
   ["contracts", "Contracts"],
   ["proof", "Hourly proof"],
   ["mocks", "Real and mock"],
@@ -235,6 +236,42 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           </p>
         </div>
 
+        <h2 id="blend" className="mi">On Blend</h2>
+        <p>
+          Blend is the lending protocol most of Stellar uses, and the YieldBlox pool was a Blend pool. So Curb also
+          runs under Blend’s own pool contract, unchanged, on testnet: Blend v2’s published code, deployed through
+          Blend’s pool factory, lending USDC against the demo fund at 90% of its value. See it live on the{" "}
+          <a href="/blend">On Blend</a> page.
+        </p>
+        <p>
+          <strong>Its price.</strong> Blend reads every price from one SEP‑40 oracle with <code>lastprice</code>. Ours
+          is a small adapter with no admin: USDC at one, the fund at Curb’s NAV feed. A trade cannot move it.
+        </p>
+        <p>
+          <strong>Its liquidations.</strong> Blend sells collateral by Dutch auction. For 200 blocks, about 17 minutes,
+          the collateral on offer grows 0.5% a block; then the debt the filler repays shrinks 0.5% a block, and what it
+          has shrunk by is left unpaid, with the collateral behind it gone. A liquidator who can sell at NAV, at any hour, fills before block 200 and
+          repays the debt in full. The keeper does that and sells the shares to Curb with <code>exit</code>; any Blend
+          liquidator can do the same. With only the thin pair as a buyer, nobody fills until the debt has shrunk to
+          what the pair pays.
+        </p>
+        {blendDeployment?.blend && (
+          <p>
+            Pool <Id id={blendDeployment.blend.pool} />
+            <br />
+            Oracle <Id id={blendDeployment.blend.blendOracle} />
+          </p>
+        )}
+        <div className="callout">
+          <p style={{ margin: 0 }}>
+            <strong>Ours, not Blend’s:</strong> the oracle adapter, the pool’s liquidity, and its backstop’s assets. A
+            Blend pool goes active only once its backstop holds enough LP tokens, about $64k of BLND:USDC on Blend’s
+            shared testnet backstop, so this pool has its own backstop (Blend’s code) holding a test token in place of
+            BLND. The pool’s USDC rate is set high so loans go under within minutes and the proof can liquidate one
+            every hour.
+          </p>
+        </div>
+
         <h2 id="contracts" className="mi">Contracts</h2>
         <p>
           Curb runs twice on Stellar testnet (protocol 30), with the same contract code. <strong>Fund hours</strong>{" "}
@@ -310,6 +347,11 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           in full.
         </p>
         <p>
+          Two more liquidate a loan on the <a href="#blend">Blend pool</a>: one borrows at the limit, the other starts
+          Blend’s auction once the loan is under, fills it before block 200 and sells the shares to Curb. The borrower
+          then repays the rest.
+        </p>
+        <p>
           Every run and every transaction is logged on the <a href={links.proof}>proof branch</a>, with a link to each
           transaction on stellar.expert. The job needs no secrets: each run makes its own wallet, and the crank needs
           no rights.
@@ -334,6 +376,10 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           <strong>Demo:</strong> the thin pair and the two lending markets on the <a href="#collateral">Collateral</a>{" "}
           page, labelled DEMO in their on‑chain metadata.
         </p>
+        <p>
+          <strong>Blend:</strong> the pool, its factory, backstop and emitter are Blend’s own published code. The oracle
+          adapter, the backstop’s test token and the pool’s liquidity are ours.
+        </p>
 
         <h2 id="run" className="mi">Run it yourself</h2>
         <p>
@@ -345,7 +391,7 @@ out     = gross − gross × fee_bps / 10,000  (fee rounded up)`}</code>
           <code>{`git clone ${links.repo}
 cd curb
 
-# contracts: build and test (106 tests, including property tests)
+# contracts: build and test (116 tests, including property tests)
 stellar contract build
 cargo test
 

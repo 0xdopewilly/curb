@@ -60,6 +60,27 @@ Two small lending markets ([`contracts/demo-market`](../contracts/demo-market)) 
 
 Residual, stated plainly: the market admin can take back any USDC not lent out, and the pair admin can set the pair's price at will. A market that prices from the pair trusts that, which is the flaw the demo exists to show.
 
+## The Blend pool
+
+The Blend pool, its backstop, factory and emitter are Blend v2's own code, unchanged, so their security is Blend's: the same Wasm Blend itself installed on testnet. What we add is the price Blend reads, [`contracts/blend-oracle`](../contracts/blend-oracle), and a liquidator that sells to Curb.
+
+| Actor | Can | Cannot |
+|---|---|---|
+| The oracle | Answer Blend's price calls: the fund at the NAV feed's latest print, USDC at exactly one. | Be changed. It has no admin and no setter; the feed is fixed in its constructor. |
+| Pool admin (`curb-admin`) | What Blend lets any pool admin do: queue reserve changes (applied after Blend's one‑week timelock once the pool is active), set the pool's status within Blend's backstop rules. | Change the oracle, or touch anyone's position. |
+| Liquidator (anyone) | Start an auction for a loan under its limit, fill it, and sell what it takes anywhere, Curb included. | Start one for a healthy loan, or take more than Blend's auction offers. |
+
+| Threat | What stops it | Proved by |
+|---|---|---|
+| **Pumping a pair to borrow.** | The oracle reads only Curb's NAV feed. It has no DEX path. | `the_fund_is_priced_at_the_feeds_latest_nav`, `anything_else_has_no_price` |
+| **A wrong NAV print.** | The feed refuses steps over its limit (10%), prints dated in the future and prints no newer than the last. | The feed's `rejects_impossible_prints` |
+| **A stale NAV.** | The oracle passes the feed's own timestamp through for the fund, never the current time, and Blend's pool refuses any price more than 24 hours old: no borrowing and no liquidating until the next print. Repayments need no price and always go through. | `the_fund_is_priced_at_the_feeds_latest_nav`, `the_fund_history_passes_straight_through`; Blend's pool code |
+| **A fund with no NAV yet.** | The oracle returns no price, and Blend refuses to value the reserve. | `an_unpublished_fund_has_no_price` |
+| **Nobody fills the auction.** | Anyone may fill a Blend auction, and the collateral on offer grows every block, so it gets more attractive to every liquidator. With Curb as the buyer it pays for itself well before block 200. The keeper fills every one it sees, and the hourly proof fills its own. | The [proof log](https://github.com/0xdopewilly/curb/tree/proof#blend-liquidations-newest-first) |
+| **Storage expiry.** | Every price read extends the oracle to 60 days. | `every_blend_read_keeps_it_alive_for_sixty_days` |
+
+Residual, stated plainly: Curb's own NAV guard, which stops Curb's exits after a move of more than 50 bps until the admin acknowledges it, does not sit in front of Blend; Blend trusts the feed within its 10% step limit and its own 24‑hour rule. A production adapter would read Curb's `preflight` and return no price when it says no, halting Blend borrowing and liquidations, not repayments. USDC is priced at exactly one; a production pool would read USDC from a market oracle. The backstop holds a test token in place of BLND (see the README's [On Blend](../README.md#on-blend)).
+
 ## Costs on mainnet's limits
 
 [`costs.rs`](../contracts/pool/src/test/costs.rs) runs every Curb contract as its built Wasm and measures each call. Mainnet's per‑transaction limits, read with `stellar network settings` on 2026‑12‑15, are 400M instructions, 40 MiB of memory, 400 ledger entries touched, 200 written, 132,096 bytes written and 16,384 bytes of events. The SDK fails any call past a limit; the test also requires every call to leave a third of each limit spare.
@@ -107,7 +128,7 @@ The Rust compiler is pinned ([`rust-toolchain.toml`](../rust-toolchain.toml)), s
 
 ## Mutation testing
 
-[`mutants.yml`](../.github/workflows/mutants.yml) runs [cargo-mutants](https://mutants.rs) over all six contract crates. It makes one small wrong edit at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a default value) and runs every test. A mutant that no test notices is a gap in the tests.
+[`mutants.yml`](../.github/workflows/mutants.yml) runs [cargo-mutants](https://mutants.rs) over every contract crate. It makes one small wrong edit at a time (a `<` becomes `<=`, a `+` becomes `-`, a function returns a default value) and runs every test. A mutant that no test notices is a gap in the tests.
 
 | Run | Caught | Hung the tests | Missed | Score |
 |---|---:|---:|---:|---:|

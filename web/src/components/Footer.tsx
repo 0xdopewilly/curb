@@ -1,4 +1,4 @@
-import { deployment, links } from "../config";
+import { blendDeployment, deployment, links } from "../config";
 import { short } from "../lib/format";
 import { explorer } from "../lib/stellar";
 import { PageLink, useInView } from "./motion";
@@ -16,9 +16,17 @@ export function Footer() {
             <b>CONTRACTS</b> Pool <a href={explorer.contract(deployment.pool)} target="_blank" rel="noreferrer">{short(deployment.pool, 6)}</a>
             {" · "}NAV feed <a href={explorer.contract(deployment.feed)} target="_blank" rel="noreferrer">{short(deployment.feed, 6)}</a>
             {" · "}Desk <a href={explorer.contract(deployment.desk)} target="_blank" rel="noreferrer">{short(deployment.desk, 6)}</a>
+            {blendDeployment?.blend && (
+              <>
+                {" · "}Blend pool{" "}
+                <a href={explorer.contract(blendDeployment.blend.pool)} target="_blank" rel="noreferrer">
+                  {short(blendDeployment.blend.pool, 6)}
+                </a>
+              </>
+            )}
           </span>
           <span>
-            <b>MOCKS</b> The demo fund and its issuer desk; the lending demo's pair and markets. USDC is Circle's real testnet USDC.
+            <b>MOCKS</b> The demo fund and its issuer desk; the lending demo's pair and markets; the Blend pool's backstop token. Blend's contracts are Blend's own code. USDC is Circle's real testnet USDC.
           </span>
         </div>
         <div className="foot-links">
@@ -26,6 +34,7 @@ export function Footer() {
           <PageLink to="/lend">Lend</PageLink>
           <PageLink to="/queue">Queue</PageLink>
           <PageLink to="/collateral">Collateral</PageLink>
+          <PageLink to="/blend">Blend</PageLink>
           <PageLink to="/docs">Docs</PageLink>
           <a href={links.proof} target="_blank" rel="noreferrer">Hourly proof ↗</a>
           <a href={links.repo} target="_blank" rel="noreferrer">GitHub ↗</a>

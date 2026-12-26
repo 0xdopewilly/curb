@@ -19,14 +19,16 @@ const runs = readFileSync(join(dir, "runs.jsonl"), "utf8")
 const tx = (hash) => (hash ? `[\`${hash.slice(0, 8)}\`](${EXPLORER}/tx/${hash})` : "–");
 const when = (iso) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
 const step = (r, clock, re) => r.steps?.find((s) => s.clock === clock && re.test(s.label));
-// Runs from before the lending demo (15 Dec 2026) have no `lending` or `page` part.
-const passed = (r) => r.ok && r.cycle?.ok && (!r.lending || r.lending.ok) && (!r.page || r.page.ok);
+// Runs from before the lending demo (15 Dec 2026) have no `lending` or `page`
+// part, and runs from before 26 Dec no `blend` part.
+const passed = (r) => r.ok && r.cycle?.ok && (!r.lending || r.lending.ok) && (!r.page || r.page.ok) && (!r.blend || r.blend.ok);
 
 function hashes(r) {
   const set = new Set((r.steps ?? []).filter((s) => s.ok && s.tx).map((s) => s.tx));
   for (const k of ["handoff", "collect"]) if (r.cycle?.[k]?.by === "this proof run") set.add(r.cycle[k].tx);
   for (const s of r.lending?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
   for (const s of r.page?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
+  for (const s of r.blend?.steps ?? []) if (s.ok && s.tx) set.add(s.tx);
   return set;
 }
 
@@ -48,12 +50,45 @@ const ltx = (r, re) => r.lending?.steps?.find((s) => re.test(s.label))?.tx;
 const outage = runs.filter((r) => !passed(r) && r.started >= "2026-12-16" && r.started < "2026-12-21T11:00");
 const outageLending = outage.filter((r) => r.lending?.ok === false || r.page?.ok === false).length;
 
+// Pass rates over a window.
+const since = (iso) => runs.filter((r) => r.started >= iso);
+const rate = (list) =>
+  list.length ? `${list.filter(passed).length} of ${list.length} (${((100 * list.filter(passed).length) / list.length).toFixed(1)}%)` : "–";
+const ago = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
+const FIXED = "2026-12-21T11:00";
+
+// Blend: Blend's own pool, liquidated through Curb (web/e2e/blend.mjs).
+const blended = runs.filter((r) => r.blend?.ok && r.blend.liquidation);
+const btx = (r, re) => r.blend?.steps?.find((s) => re.test(s.label))?.tx;
+const blendRepaid = blended.reduce((n, r) => n + Number(r.blend.liquidation.repaid ?? 0), 0);
+const blendLostIfPair = blended.reduce((n, r) => n + Number(r.blend.liquidation.pair?.lost ?? 0), 0);
+const blendRows = blended.slice(0, 240).map((r) => {
+  const l = r.blend.liquidation;
+  const cells = [
+    r.actions ? `[${when(r.started)}](${r.actions})` : when(r.started),
+    `${r.blend.percent ?? "–"}% of the loan ${tx(btx(r, /start Blend's auction/))}`,
+    `block ${l.fillBlock ?? "–"} ${tx(btx(r, /fill the auction/))}`,
+    `${usd(l.repaid)}, all of it`,
+    `${usd(l.seized)} shares → ${usd(l.soldFor)} ${tx(btx(r, /to Curb$/))}`,
+    l.pair ? `pays ${usd(l.pair.pays)}: fills at block ${l.pair.block}, ${usd(l.pair.lost)} left unpaid` : "–",
+  ];
+  return `| ${cells.join(" | ")} |`;
+});
+
 function result(r) {
   if (passed(r)) return "pass";
   const bad = (r.steps ?? []).find((s) => !s.ok);
   const why = bad
     ? `${bad.label}: ${bad.msg}`
-    : r.error ?? r.cycle?.error ?? (r.lending && !r.lending.ok ? `lending: ${r.lending.error}` : r.page && !r.page.ok ? "the Collateral page's lab failed" : "incomplete");
+    : r.error ??
+      r.cycle?.error ??
+      (r.lending && !r.lending.ok
+        ? `lending: ${r.lending.error}`
+        : r.page && !r.page.ok
+          ? "the Collateral page's lab failed"
+          : r.blend && !r.blend.ok
+            ? `Blend: ${r.blend.error}`
+            : "incomplete");
   return `FAIL · ${why.replace(/\|/g, "/").slice(0, 70)}`;
 }
 
@@ -100,6 +135,7 @@ Every hour a scheduled job opens the live app, [curb-exit.vercel.app](https://cu
 5. Follows the demo exit on‑chain until it is home: the pool **hands the shares to the issuer desk**, which strikes a ticket at NAV; five minutes later the ticket **settles** and a crank **collects the USDC** back into the pool. The job cranks itself when there is work (anyone may). When the keeper got there first, the row says so.
 6. Runs the **lending demo** from another fresh wallet ([\`web/e2e/lending.mjs\`](${REPO}/blob/main/web/e2e/lending.mjs)): two lending markets with the same code and parameters, one priced by a thin trading pair and one priced by Curb. It **replays the YieldBlox trade** (95 USDC moves the pair about a hundredfold; the pair‑priced market lends against it, the Curb‑priced market refuses), unwinds it, then opens **the same loan in both markets** and liquidates both once interest takes them past their limit.
 7. Opens the live app's **Collateral page** in a headless browser with one more fresh wallet and presses **Liquidate it yourself** ([\`FLOW=collateral\`](${REPO}/blob/main/web/e2e/flight.mjs)): the same loan in both markets on the 10‑minute demo clock, both liquidated, then tidied up. It passes only when Curb's side repays in full and the pair's side books bad debt, as the page says it will.
+8. Runs a **liquidation on Blend's own pool contract** ([\`web/e2e/blend.mjs\`](${REPO}/blob/main/web/e2e/blend.mjs)), alongside the rest. The pool is Blend's published Wasm, deployed through Blend's factory, and prices the fund from Curb's NAV feed. A fresh borrower borrows at its limit, and Blend's interest takes the loan under within minutes. A fresh liquidator starts Blend's auction, **fills it at block 195 of 200 so the debt is repaid in full**, and **sells the shares it took to Curb**. The borrower then repays the rest, so the pool ends the run as it started. The row also prices the same shares in the thin pair, and shows when a liquidator with only that buyer would fill and how much debt that leaves unpaid.
 
 The fund and its issuer desk are declared mocks (see [Real and mock](${REPO}#real-and-mock)). The pool, the NAV feed, USDC and every transaction are real.
 
@@ -113,9 +149,17 @@ Updated ${when(updated)} UTC.
 |---|---|---|---|---|---|
 | ${total} | ${good} | ${cycles.length} | ${exits} | ${txCount} | ${median != null ? `${median} min` : "–"} |
 
+| Passed, last 24 hours | Last 7 days | Since the 21 Dec fixes | All time |
+|---|---|---|---|
+| ${rate(since(ago(24)))} | ${rate(since(ago(24 * 7)))} | ${rate(since(FIXED))} | ${rate(runs)} |
+
 | Liquidations through Curb | Bad debt they left | Pair‑priced liquidations of the same loans | Bad debt those left |
 |---|---|---|---|
 | ${curbLiquidations} | ${usd(curbBadDebt)} USDC | ${lent.length} | ${usd(lent.reduce((n, r) => n + Number(r.lending.loan?.dex?.bad_debt ?? 0), 0))} USDC |
+
+| Blend liquidations through Curb | Debt repaid | Written off | Left unpaid if the liquidator could only sell into the pair |
+|---|---|---|---|
+| ${blended.length} | ${usd(blendRepaid)} USDC | 0.00 USDC | ${usd(blendLostIfPair)} USDC |
 
 ## Incidents
 
@@ -139,6 +183,14 @@ Amounts in USDC. Both markets lend at 90% of collateral value, pay a 1% liquidat
 | Run (UTC) | Replay: pair price | Pair‑priced market lent | Curb‑priced market | Same loan, liquidated through Curb | Same loan, liquidated into the pair |
 |---|---|---|---|---|---|
 ${lendingRows.join("\n") || "| – | no lending runs yet | | | | |"}
+
+## Blend liquidations, newest first
+
+Blend's pool contract, unchanged, priced by Curb's NAV feed through [\`blend-oracle\`](${REPO}/tree/main/contracts/blend-oracle). Amounts in USDC. Blend grows the collateral on offer 0.5% a block to block 200, then shrinks the debt the filler takes; whatever it has shrunk by is left unpaid, with the collateral behind it gone.
+
+| Run (UTC) | Auction | Filled at | Debt repaid | Shares taken → sold to Curb for | The thin pair for the same shares |
+|---|---|---|---|---|---|
+${blendRows.join("\n") || "| – | no Blend runs yet | | | | |"}
 `;
 
 writeFileSync(join(dir, "README.md"), md);
@@ -154,6 +206,20 @@ writeFileSync(
       transactions: txCount,
       medianMinutes: median,
       last: runs[0] && { started: runs[0].started, ok: passed(runs[0]), actions: runs[0].actions ?? null },
+      rates: {
+        day: { runs: since(ago(24)).length, passed: since(ago(24)).filter(passed).length },
+        week: { runs: since(ago(24 * 7)).length, passed: since(ago(24 * 7)).filter(passed).length },
+        sinceFixes: { runs: since(FIXED).length, passed: since(FIXED).filter(passed).length },
+      },
+      blend: blended[0] && {
+        started: blended[0].started,
+        actions: blended[0].actions ?? null,
+        liquidation: blended[0].blend.liquidation,
+        percent: blended[0].blend.percent,
+        steps: blended[0].blend.steps,
+        runs: blended.length,
+        repaid: blendRepaid,
+      },
       lending: lent[0] && {
         started: lent[0].started,
         actions: lent[0].actions ?? null,

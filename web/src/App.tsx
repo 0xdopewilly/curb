@@ -6,6 +6,7 @@ import { Nav } from "./components/Nav";
 import { useDeployment } from "./config";
 import { useDepth } from "./hooks/useDepth";
 import { CollateralPage } from "./pages/Collateral";
+import { BlendPage } from "./pages/Blend";
 import { Docs } from "./pages/Docs";
 import { ExitPage } from "./pages/Exit";
 import { Home } from "./pages/Home";
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/lend" element={<LendPage />} />
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/collateral" element={<CollateralPage />} />
+          <Route path="/blend" element={<BlendPage />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="*" element={<Home />} />
         </Routes>

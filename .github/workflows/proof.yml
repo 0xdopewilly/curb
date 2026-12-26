@@ -13,7 +13,12 @@ name: proof
 #   4. web/e2e/flight.mjs (FLOW=collateral): the live app's Collateral page in a
 #      headless browser, one more fresh wallet: "Liquidate it yourself", the same
 #      loan in both markets on the 10-minute demo clock, then tidied up.
-#   5. Appends every transaction hash to runs.jsonl on the `proof` branch and
+#   5. web/e2e/blend.mjs, alongside the rest: a liquidation on Blend's own pool
+#      contract, priced by Curb's NAV feed. Two more fresh wallets: one borrows
+#      at the limit, the other starts Blend's auction when the loan goes under,
+#      fills it before the debt starts shrinking and sells the shares to Curb.
+#      About 25 minutes, most of it Blend's auction.
+#   6. Appends every transaction hash to runs.jsonl on the `proof` branch and
 #      rewrites that branch's README.md (web/e2e/proof-report.mjs).
 #
 # No secrets: each run makes a fresh wallet and funds it with Friendbot, and the
@@ -32,7 +37,7 @@ permissions:
 jobs:
   prove:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +48,14 @@ jobs:
       - name: install
         working-directory: web
         run: npm ci
+      # Blend's auction takes about 20 minutes of ledgers, so run it in the
+      # background while the other steps go; the blend step below waits for it.
+      - name: blend (start)
+        working-directory: web
+        env:
+          PROOF_OUT: ${{ runner.temp }}/blend.json
+          DEPLOYMENT: testnet
+        run: nohup node e2e/blend.mjs > "${{ runner.temp }}/blend.log" 2>&1 &
       - name: flight
         id: flight
         continue-on-error: true
@@ -79,6 +92,18 @@ jobs:
           PROOF_OUT: ${{ runner.temp }}/page.json
           CHROME: /usr/bin/google-chrome
         run: node e2e/flight.mjs
+      - name: blend
+        id: blend
+        continue-on-error: true
+        env:
+          OUT: ${{ runner.temp }}/blend.json
+        run: |
+          for i in $(seq 1 240); do
+            [ -f "$OUT" ] && jq -e '.blend.finished' "$OUT" >/dev/null 2>&1 && break
+            sleep 10
+          done
+          cat "${{ runner.temp }}/blend.log"
+          jq -e '.blend.ok' "$OUT"
       - uses: actions/checkout@v4
         with:
           ref: proof
@@ -87,11 +112,15 @@ jobs:
         env:
           RUN: ${{ runner.temp }}/run.json
           PAGE: ${{ runner.temp }}/page.json
+          BLEND: ${{ runner.temp }}/blend.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           cd proof-log
           if [ -f "$RUN" ] && [ -f "$PAGE" ]; then
             jq -s '.[0] + {page: .[1]}' "$RUN" "$PAGE" > "$RUN.merged" && mv "$RUN.merged" "$RUN"
+          fi
+          if [ -f "$RUN" ] && [ -f "$BLEND" ]; then
+            jq -s '.[0] + {blend: .[1].blend}' "$RUN" "$BLEND" > "$RUN.merged" && mv "$RUN.merged" "$RUN"
           fi
           if [ -f "$RUN" ]; then
             jq -c --arg url "$RUN_URL" '. + {actions: $url}' "$RUN" >> runs.jsonl
@@ -106,7 +135,7 @@ jobs:
           git commit -qm "Proof run $(date -u +%FT%TZ)"
           for i in 1 2 3; do git push -q origin proof && break; sleep 5; git pull -q --rebase origin proof; done
       - name: verdict
-        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success' || steps.lending.outcome != 'success' || steps.page.outcome != 'success'
+        if: steps.flight.outcome != 'success' || steps.cycle.outcome != 'success' || steps.lending.outcome != 'success' || steps.page.outcome != 'success' || steps.blend.outcome != 'success'
         run: |
-          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}, lending: ${{ steps.lending.outcome }}, page: ${{ steps.page.outcome }}"
+          echo "flight: ${{ steps.flight.outcome }}, cycle: ${{ steps.cycle.outcome }}, lending: ${{ steps.lending.outcome }}, page: ${{ steps.page.outcome }}, blend: ${{ steps.blend.outcome }}"
           exit 1

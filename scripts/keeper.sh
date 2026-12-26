@@ -11,6 +11,10 @@
 #     debt that leaves in the pair-priced market; then puts the thin pair back
 #     to NAV when someone has moved it more than 0.5%. Loans and trades younger
 #     than 15 minutes are left to the visitor or proof run that made them.
+#   - Blend pool (scripts/blend-deploy.sh): starts Blend's liquidation auction
+#     for any loan under its limit, fills it just before block 200 so the debt
+#     is repaid in full, and sells the shares it takes to Curb at NAV. Any Blend
+#     liquidator can do this; it needs no rights.
 #
 # The crank is permissionless. The NAV print is the only privileged call, and
 # the feed takes it only from its publisher (curb-keeper, not the admin), only
@@ -18,7 +22,8 @@
 # 0.50% until the admin acknowledges it.
 #
 # Usage:  scripts/keeper.sh [deployment ...]   (default: every deployments/*.json)
-# Environment: KEEPER (identity, default curb-keeper), NETWORK, NAV_EVERY (seconds)
+# Environment: KEEPER (identity, default curb-keeper), NETWORK, NAV_EVERY (seconds),
+#              FILL_AT and MAX_WAIT (the Blend fill, below)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KEEPER="${KEEPER:-curb-keeper}"
@@ -26,6 +31,9 @@ NETWORK="${NETWORK:-testnet}"
 NAV_EVERY="${NAV_EVERY:-72000}"
 GRACE="${GRACE:-180}"          # ledgers, about 15 minutes
 LOOKBACK="${LOOKBACK:-52000}"  # ledgers, about 3 days of market events
+FILL_AT="${FILL_AT:-194}"      # Blend auction block to send the fill at (of 200); it lands 2 or 3 later
+BLEND_GRACE="${BLEND_GRACE:-360}" # ledgers, about 30 minutes: a new Blend loan is left to the run that opened it
+MAX_WAIT="${MAX_WAIT:-330}"    # seconds a run will wait for it: more than the 5-minute tick
 
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
@@ -56,7 +64,7 @@ print(l['pair'], l['dex'], l['curb'], l['startLedger'], d['usdc']['contract']) i
   cash="$(view "$USDC" balance --id "$KEEPER_ADDR" | tr -d '"' || echo 0)"
   for market in "$DEX" "$CURB"; do
     name_of="$([ "$market" = "$CURB" ] && echo Curb || echo pair)-priced market"
-    for borrower in $(for start in $(seq "$from" 10000 "$latest"); do
+    for borrower in $(for ((start = from; start <= latest; start += 10000)); do
         stellar events --network "$NETWORK" --start-ledger "$start" --id "$market" --output json --count 2000 2>/dev/null || true
       done | python3 -c '
 import json, sys
@@ -125,6 +133,106 @@ print(sum(1 for l in sys.stdin if l.strip().startswith("{") and json.loads(l).ge
   fi
 }
 
+# The Blend pool (deployments/*.json "blend"): Blend's own lending pool,
+# lending USDC against the fund and priced by the NAV feed. The keeper is its
+# liquidator. When a loan slips under its limit it starts Blend's liquidation
+# auction; then it fills the auction and sells the shares it took to Curb.
+#
+# Blend's auction grows the lot (the collateral the filler takes) 0.5% a block
+# for 200 blocks, then shrinks the bid (the debt the filler repays) 0.5% a
+# block. Whatever the bid has shrunk by when someone fills stays on the
+# borrower's loan with the collateral behind it gone. With a buyer at NAV, the lot is worth the debt plus Blend's bonus
+# well before block 200, so the keeper fills at FILL_AT and the pool gets every
+# USDC back. Its only buyer otherwise is the thin pair, which pays a fraction
+# of NAV, so nobody fills until the bid has shrunk to what the pair would pay.
+ledger() {
+  curl -s -X POST "${RPC_URL:-https://soroban-testnet.stellar.org}" -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["sequence"])' 2>/dev/null || echo 0
+}
+
+blend() {
+  local POOL USDC FUND CURB START latest from user pos auction block age wait pct d_rate repay before after seized quote out
+  read -r POOL USDC FUND CURB START <<<"$(python3 -c "
+import json; d = json.load(open('$1')); b = d.get('blend')
+print(b['pool'], d['usdc']['contract'], d['fund']['contract'], d['pool'], b['startLedger']) if b else print()" 2>/dev/null || true)"
+  [ -n "$POOL" ] || return 0
+  latest="$(curl -s -X POST "${RPC_URL:-https://soroban-testnet.stellar.org}" -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["sequence"])' 2>/dev/null || echo 0)"
+  if [ "${latest:-0}" -le 0 ]; then log "blend: RPC read failed"; return 0; fi
+  from=$(( latest - LOOKBACK > START ? latest - LOOKBACK : START ))
+
+  for user in $(for ((start = from; start <= latest; start += 10000)); do
+      stellar events --network "$NETWORK" --start-ledger "$start" --id "$POOL" --output json --count 2000 2>/dev/null || true
+    done | python3 "$ROOT/scripts/blend.py" borrowers "$(( latest - BLEND_GRACE ))"); do
+    [ "$user" = "$KEEPER_ADDR" ] && continue
+    pos="$(view "$POOL" get_positions --address "$user" || true)"
+    printf '%s' "$pos" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["liabilities"] else 1)' 2>/dev/null || continue
+
+    auction="$(view "$POOL" get_auction --auction_type 0 --user "$user" || true)"
+    if [ -z "$auction" ]; then
+      # No auction yet: Blend itself says whether the loan is under its limit.
+      # It also wants the loan back between 1.03 and 1.15 health afterwards,
+      # so try the share of it that usually lands there first.
+      for pct in 60 50 70 40 80 30; do
+        if view "$POOL" new_auction --auction_type 0 --user "$user" --bid "[\"$USDC\"]" --lot "[\"$FUND\"]" --percent "$pct" >/dev/null; then
+          if stellar contract invoke --id "$POOL" --source "$KEEPER" --network "$NETWORK" -- new_auction --auction_type 0 \
+              --user "$user" --bid "[\"$USDC\"]" --lot "[\"$FUND\"]" --percent "$pct" >/dev/null 2>&1; then
+            log "blend: ${user:0:8}'s loan is under its limit: auction for ${pct}% of it started"
+          else
+            log "blend: starting ${user:0:8}'s auction failed"
+          fi
+          break
+        fi
+      done
+      continue
+    fi
+
+    block="$(printf '%s' "$auction" | python3 -c 'import json,sys; print(json.load(sys.stdin)["block"])')"
+    age=$(( $(ledger) - block ))
+    wait=$(( (FILL_AT - age) * 5 ))
+    if [ "$wait" -gt "$MAX_WAIT" ]; then
+      log "blend: ${user:0:8}'s auction is at block $age of 200: filling at $FILL_AT"
+      continue
+    fi
+    if [ "$wait" -gt 0 ]; then
+      sleep "$wait"
+      # The hourly proof's own liquidator fills a block earlier.
+      if ! view "$POOL" get_auction --auction_type 0 --user "$user" >/dev/null; then
+        log "blend: ${user:0:8}'s auction was filled by someone else"
+        continue
+      fi
+    fi
+
+    # Fill it, repay the debt it hands over and take the collateral out, in one
+    # call; then sell what came out to Curb.
+    d_rate="$(view "$POOL" get_reserve --asset "$USDC" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["d_rate"])' 2>/dev/null || true)"
+    repay="$(printf '%s' "$auction" | python3 -c "
+import json, sys; sys.path.insert(0, '$ROOT/scripts'); import blend
+print(blend.repay(int(json.load(sys.stdin)['bid']['$USDC']), int('${d_rate:-0}')))" 2>/dev/null || true)"
+    [ -n "$repay" ] && [ -n "$d_rate" ] || { log "blend: RPC read failed"; continue; }
+    before="$(view "$FUND" balance --id "$KEEPER_ADDR" | tr -d '"' || echo 0)"
+    if ! stellar contract invoke --id "$POOL" --source "$KEEPER" --network "$NETWORK" -- submit \
+        --from "$KEEPER_ADDR" --spender "$KEEPER_ADDR" --to "$KEEPER_ADDR" --requests "[
+          {\"address\":\"$user\",\"amount\":\"100\",\"request_type\":6},
+          {\"address\":\"$USDC\",\"amount\":\"$repay\",\"request_type\":5},
+          {\"address\":\"$FUND\",\"amount\":\"100000000000000000\",\"request_type\":3}]" >/dev/null 2>&1; then
+      log "blend: filling ${user:0:8}'s auction failed (someone else may have filled it)"
+      continue
+    fi
+    after="$(view "$FUND" balance --id "$KEEPER_ADDR" | tr -d '"' || echo 0)"
+    seized=$(( after - before ))
+    log "blend: filled ${user:0:8}'s auction at block $(( $(ledger) - block )) of 200: debt repaid in full, $(python3 -c "print(f'{$seized / 1e7:,.2f}')") shares taken"
+    [ "$seized" -gt 0 ] || continue
+    out="$(view "$CURB" quote --shares "$seized" | python3 -c 'import json,sys; print(json.load(sys.stdin)["out"])' 2>/dev/null || true)"
+    if [ -n "$out" ] && quote="$(stellar contract invoke --id "$CURB" --source "$KEEPER" --network "$NETWORK" -- exit \
+        --holder "$KEEPER_ADDR" --shares "$seized" --min_out "$(( out * 99 / 100 ))" 2>/dev/null | tail -1 | tr -d '"')"; then
+      log "  sold them to Curb at NAV for $(python3 -c "print(f'{$quote / 1e7:,.2f}')") USDC"
+    else
+      log "  Curb would not buy them now: holding $(python3 -c "print(f'{$seized / 1e7:,.2f}')") shares"
+    fi
+  done
+}
+
 KEEPER_ADDR="$(stellar keys address "$KEEPER")"
 
 for name in "${names[@]}"; do
@@ -177,4 +285,5 @@ print('; '.join(reasons))")"
   fi
 
   lending "$dep"
+  blend "$dep"
 done

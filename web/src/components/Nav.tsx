@@ -14,6 +14,7 @@ const PAGES = [
   { to: "/lend", label: "Lend" },
   { to: "/queue", label: "Queue" },
   { to: "/collateral", label: "Collateral" },
+  { to: "/blend", label: "Blend" },
   { to: "/docs", label: "Docs" },
 ] as const;
 
