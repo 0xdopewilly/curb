@@ -26,6 +26,12 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: wasm builds
         run: stellar --version && stellar contract build && sha256sum target/wasm32v1-none/release/*.wasm
+      # Deploy from these bytes: the same source compiled on another host
+      # (a Mac, say) can come out different, and then this check would fail.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm
+          path: target/wasm32v1-none/release/*.wasm
       # The cost tests run on the Wasm just built; CURB_REQUIRE_WASM stops
       # them skipping.
       - run: cargo test

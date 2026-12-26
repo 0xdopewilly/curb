@@ -1,0 +1,20 @@
+[package]
+name = "curb-blend-oracle"
+description = "The SEP-40 oracle a Blend pool reads: the fund at NAV from Curb's feed, USDC at exactly one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+curb-interfaces = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+curb-nav-feed = { workspace = true }
