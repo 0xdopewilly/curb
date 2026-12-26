@@ -136,8 +136,9 @@ The Rust compiler is pinned ([`rust-toolchain.toml`](../rust-toolchain.toml)), s
 | [After closing the gaps](https://github.com/0xdopewilly/curb/actions/runs/49605873146) | 368 | 46 | 2 | 99.5% |
 | [With the lending demo](https://github.com/0xdopewilly/curb/actions/runs/49630756888) | 458 | 166 | 25 | 96.1% |
 | [After closing its gaps](https://github.com/0xdopewilly/curb/actions/runs/49638981161) | 526 | 113 | 10 | 98.5% |
+| [With the Blend oracle](https://github.com/0xdopewilly/curb/actions/runs/51911719174) | 547 | 111 | 10 | 98.5% |
 
-Score = (caught + hung) / the mutants that compiled: 416 for the exit pool's four crates, 649 once the pair and the market were added. A mutant that hangs the tests counts as caught. In the latest run a further 63 did not compile. Every miss left is equivalent: the four exit‑pool crates catch 414 of 416, and the two demo crates 225 of 233.
+Score = (caught + hung) / the mutants that compiled: 416 for the exit pool's four crates, 649 once the pair and the market were added, 668 with the Blend oracle. A mutant that hangs the tests counts as caught. In the latest run a further 75 did not compile. Every miss left is equivalent: the four exit‑pool crates catch 414 of 416, the two demo crates 225 of 233, and the Blend oracle 19 of 19.
 
 What the first run's 24 misses were, and what changed:
 
