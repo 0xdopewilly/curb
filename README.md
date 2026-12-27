@@ -13,6 +13,7 @@ It is built for lending markets first. A tokenized Treasury fund is good collate
 | | |
 |---|---|
 | **Live app** | https://curb-exit.vercel.app |
+| **Demo film** (3:16, everything in it filmed live on testnet) | https://youtu.be/ypcfhc-2BLU |
 | **Collateral at NAV** (two lending markets, the YieldBlox trade replayed, liquidate a loan yourself) | https://curb-exit.vercel.app/collateral |
 | **On Blend** (Blend's own pool contract, priced by Curb's NAV feed, liquidated through Curb) | https://curb-exit.vercel.app/blend |
 | **10‑minute demo clock** (same contracts, a fast desk) | https://curb-exit.vercel.app/exit?clock=rapid |
@@ -50,6 +51,8 @@ Built for **Stellar Hacks: Full Orbit**.
 - [Status and roadmap](#status-and-roadmap)
 
 ## For judges: where to look
+
+The quickest start is the [3‑minute film](https://youtu.be/ypcfhc-2BLU): a live exit at 4 a.m. on a Saturday, the transaction on the explorer, the YieldBlox trade replayed, and a real liquidation on Blend's pool, all on testnet.
 
 | Criterion | What to look at |
 |---|---|

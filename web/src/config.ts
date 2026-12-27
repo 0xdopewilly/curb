@@ -128,6 +128,7 @@ export const network = {
 export const links = {
   repo: "https://github.com/0xdopewilly/curb",
   runIt: "https://github.com/0xdopewilly/curb#run-it-yourself",
+  film: "https://youtu.be/ypcfhc-2BLU",
   proof: "https://github.com/0xdopewilly/curb/tree/proof",
   proofStatus: "https://raw.githubusercontent.com/0xdopewilly/curb/proof/status.json",
 };

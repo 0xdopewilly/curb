@@ -36,6 +36,7 @@ export function Footer() {
           <PageLink to="/collateral">Collateral</PageLink>
           <PageLink to="/blend">Blend</PageLink>
           <PageLink to="/docs">Docs</PageLink>
+          <a href={links.film} target="_blank" rel="noreferrer">Demo film ↗</a>
           <a href={links.proof} target="_blank" rel="noreferrer">Hourly proof ↗</a>
           <a href={links.repo} target="_blank" rel="noreferrer">GitHub ↗</a>
           <a href={links.runIt} target="_blank" rel="noreferrer">Run it yourself ↗</a>
