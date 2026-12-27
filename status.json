@@ -1,15 +1,15 @@
 {
-  "updated": "2026-12-27T05:47:03.893Z",
-  "runs": 280,
-  "passed": 201,
-  "cycles": 280,
-  "exits": 557,
-  "transactions": 10250,
+  "updated": "2026-12-27T06:46:47.511Z",
+  "runs": 281,
+  "passed": 202,
+  "cycles": 281,
+  "exits": 559,
+  "transactions": 10300,
   "medianMinutes": 11.4,
   "last": {
-    "started": "2026-12-27T05:23:44.031Z",
+    "started": "2026-12-27T06:23:33.742Z",
     "ok": true,
-    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52062329019"
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52068385625"
   },
   "rates": {
     "day": {
@@ -18,25 +18,25 @@
     },
     "week": {
       "runs": 168,
-      "passed": 131
+      "passed": 132
     },
     "sinceFixes": {
-      "runs": 139,
-      "passed": 131
+      "runs": 140,
+      "passed": 132
     }
   },
   "blend": {
-    "started": "2026-12-27T05:23:44.031Z",
-    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52062329019",
+    "started": "2026-12-27T06:23:33.742Z",
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52068385625",
     "liquidation": {
       "fillBlock": 193,
-      "repaid": "563048220",
-      "seized": "547155290",
-      "soldFor": "569825497",
+      "repaid": "563048128",
+      "seized": "547155200",
+      "soldFor": "569807148",
       "pair": {
-        "pays": "89330201",
+        "pays": "89330198",
         "block": 369,
-        "lost": "473718019"
+        "lost": "473717930"
       }
     },
     "percent": 60,
@@ -44,80 +44,80 @@
       {
         "label": "Borrower: get 1,000 demo fund shares",
         "ok": true,
-        "tx": "d3c21cf1024be6207470b55a9165b93dd6267a74977c712b8dac86da0998ac50",
-        "ledger": 6465075,
+        "tx": "e9f834278bb5f89ef55e328c07f7c96a6059d2fb4c69746541aaff4f021daf25",
+        "ledger": 6465793,
         "msg": ""
       },
       {
         "label": "Borrower: post 100 shares on Blend, borrow 93.84 USDC (the limit)",
         "ok": true,
-        "tx": "770a7e658a24941def835df731d06dc8bf13b7a3f61a3bfd96dd1f388e404671",
-        "ledger": 6465076,
+        "tx": "facb26dab576208e56e5a35f72b38ea40fd9489c61678e34c273031aaf1677f6",
+        "ledger": 6465794,
         "msg": "at NAV 1.0426 from Curb's feed"
       },
       {
         "label": "Liquidator: get 1,000 demo fund shares",
         "ok": true,
-        "tx": "c65b49dd7acac03596cfac159f111abc2426388eb56d2270c6d9bf7eeffa2b11",
-        "ledger": 6465077,
+        "tx": "0c1ac6c3d43007966e36eb2637ac02b6b66a7610fce4c04c88d28d309d30c339",
+        "ledger": 6465795,
         "msg": ""
       },
       {
         "label": "Liquidator: sell 100 to Curb for working USDC",
         "ok": true,
-        "tx": "9e100b7558e4a53e9015e7b2b640390536eb5a80895a56b921031a3a60b7dc2e",
-        "ledger": 6465078,
-        "msg": "104.15 USDC"
+        "tx": "4a32943896592e3ab350b25fdc5640d0a997893f9b0b59348d954d49b1b4f212",
+        "ledger": 6465796,
+        "msg": "104.14 USDC"
       },
       {
         "label": "Liquidator: the loan is under its limit, start Blend's auction for 60% of it",
         "ok": true,
-        "tx": "1b036fae5b404202cafe98ab4fa4ff6e2da0cd905f823846150cbf714e660408",
-        "ledger": 6465153,
+        "tx": "d70b6d64ec42f84499665053ff9aa921b01a14c832860bff71ea5123164edd55",
+        "ledger": 6465870,
         "msg": ""
       },
       {
         "label": "Liquidator: fill the auction before block 200, repay the debt, take the shares",
         "ok": true,
-        "tx": "347b1ad86689bad72cca885f805eceb851dfcb5febd89019482b2278c0f1b398",
-        "ledger": 6465347,
+        "tx": "ef03fbc1a6aab3f844ddc237b08669e0f14335ef71e6380962c96716c616c231",
+        "ledger": 6466064,
         "msg": "landed at block 193 of 200"
       },
       {
         "label": "Liquidator: sell the 54.72 shares it took to Curb",
         "ok": true,
-        "tx": "c657378bc917bb1bc5fd6c28f9b3fda7bcff36e8006e505379886b2a5bd4e40e",
-        "ledger": 6465348,
+        "tx": "e70f2e71661b4500589fc005d5548732c3e192b9b6be46f2c295d06b052fdc11",
+        "ledger": 6466065,
         "msg": "56.98 USDC at NAV"
       },
       {
         "label": "Borrower: repay the rest of the loan and take its shares back",
         "ok": true,
-        "tx": "28f078f104ccb171ac5b6ecd7573db3e681ba28714edf37037022f65a05dd7ee",
-        "ledger": 6465349,
+        "tx": "51d0530a573d3b2abb9cc0f5a15322798031d892ccaf227a0bae36cd2e79b669",
+        "ledger": 6466066,
         "msg": "37.54 USDC"
       },
       {
         "label": "Return leftover USDC to the issuer's desk",
         "ok": true,
-        "tx": "76508886854473c2322c9b3099a89e563b44a66181c57716656cd3251cedfa41",
-        "ledger": 6465350,
+        "tx": "5370c0f0454c7511225d0706684adbe13eb631a859f86996ade9b06d4c459fe1",
+        "ledger": 6466067,
         "msg": "56.30 USDC"
       },
       {
         "label": "Return leftover USDC to the issuer's desk",
         "ok": true,
-        "tx": "b9d3a7c43811fbb4ec3e5d3a896f53b04cc823380a17836114bba27dd45a18a4",
-        "ledger": 6465351,
+        "tx": "5c2ce4ec0352ae1204b549e37bc1d3cf6799d5ca18b780ed7ad6c59480678e17",
+        "ledger": 6466068,
         "msg": "104.82 USDC"
       }
     ],
-    "runs": 23,
-    "repaid": 12949846176
+    "runs": 24,
+    "repaid": 13512894304
   },
   "lending": {
-    "started": "2026-12-27T05:23:44.031Z",
-    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52062329019",
+    "started": "2026-12-27T06:23:33.742Z",
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52068385625",
     "replay": {
       "nav": "104264858753863",
       "spotBefore": "104264858000000",
@@ -136,8 +136,8 @@
         "borrowed": "938383728",
         "bad_debt": "0",
         "bonus": "9383838",
-        "proceeds": "949896905",
-        "refund": "2129291",
+        "proceeds": "949866473",
+        "refund": "2098859",
         "repaid": "938383776",
         "shares_sold": "912101191"
       },
@@ -155,37 +155,37 @@
       {
         "label": "Get 1,000 demo fund shares",
         "ok": true,
-        "tx": "63650993c82300388b9f9aa95c7c5add3447f1509228e7575c55e482ff8f0165",
+        "tx": "6eefe8397e826e41a2f4a710da4002d87c9d8a2e419c05b98e1524643a9512aa",
         "msg": ""
       },
       {
         "label": "Exit 100 shares to Curb for USDC",
         "ok": true,
-        "tx": "43fe7f9f952eb110e3c6689bf435945588e9b4a343214eab10539e93c22c1b20",
+        "tx": "97efaff70fd752d7aaa39fb0e88f408255215c9b66b3fb626923ff69cc153040",
         "msg": "104.14 USDC"
       },
       {
         "label": "Replay: buy on the thin pair with 95 USDC",
         "ok": true,
-        "tx": "a7f493f3b46388c77bcc0444cdad2d1e548385deadd36141bddcfb22ae0bbd6e",
+        "tx": "bfab37c0e527d349c5182934b04cc1b30fb9ac7dfe6c26820ea9540db943ff50",
         "msg": "9.01 shares"
       },
       {
         "label": "Replay: post them in the market priced by the pair",
         "ok": true,
-        "tx": "3b9c126a3a06e1f740a30b0c20d70195df076531a4c2fffd9207bae42edc781c",
+        "tx": "a43bf5ab07fa98edb79500fde3a9f21751cfee6fac0e5f6693567bbe9e049e84",
         "msg": ""
       },
       {
         "label": "Replay: borrow against the pair's price",
         "ok": true,
-        "tx": "3738c8f30138f54e2338cdb7a425242f31e2b88d52630f73bd5f3c1bc5f374ee",
+        "tx": "4db56cd8d71980e0af4c7b96533d082c3513639e634ab479e4dbf991e36cfcc5",
         "msg": "861.93 USDC lent"
       },
       {
         "label": "Replay: post the same shares in the market priced by Curb",
         "ok": true,
-        "tx": "9df91a6cf474633055edfb908e4714fbc53fd44f9a6b01c41a13f653d31fb29c",
+        "tx": "0f670230a69ac11758478a1407088979cf5ebea504661235d32d874e37289a4c",
         "msg": ""
       },
       {
@@ -196,94 +196,94 @@
       {
         "label": "Unwind: sell the shares back to the pair",
         "ok": true,
-        "tx": "7513d533022749e8d92dc3930acb9521bd811aa7377a0502c32a0e7495990eff",
+        "tx": "b7ede1a83a36a4c83dfbf7ded3f1c7f07a916bdbdf4d33b4f4d2590884676244",
         "msg": "94.94 USDC"
       },
       {
         "label": "Unwind: the pair-priced market liquidates into the pair",
         "ok": true,
-        "tx": "0ffe90f46963bcf9a7ec3f2032409e2020982335b5c469a518ac6c02dd38a067",
+        "tx": "41cdc2eb270b172f6c1641c9a18ed635bcb38aa0d40b524b38e7eab403e38a22",
         "msg": "raised 4.96, bad debt 856.97"
       },
       {
         "label": "Unwind: cover that bad debt with the borrowed USDC",
         "ok": true,
-        "tx": "a24e3887dab6384ae75f3361c1ceba9904ff0013503163c6d5d40e6d627d78fb",
+        "tx": "aa39b59886bc861190ad10b9723e924ded1284e532741b3cc7e8fb0b81b8ef20",
         "msg": ""
       },
       {
         "label": "Unwind: take the shares out of the Curb-priced market",
         "ok": true,
-        "tx": "69e481f9c600a43e9c4654d00181ab07693f431cf8edde7de6493a454a4bd5b4",
+        "tx": "2804af7cec3b621113bc07636f9fef34906716ecd40ba2b98122516f5cec7530",
         "msg": ""
       },
       {
         "label": "Unwind: put the pair back",
         "ok": true,
-        "tx": "2b98404f1721876483ba502bc164ff8df648caae834e261538460e5af1b15149",
+        "tx": "1c4d24ae7024003008d83bd54a5c556f79c0c8fdf279b658f209f706ce3ce74d",
         "msg": "4.99 USDC"
       },
       {
         "label": "Loan: post 100 shares in the market priced by Curb",
         "ok": true,
-        "tx": "c1492e2c07dadebb485ec7aba37e22937c9fec5d6a791091a361734afe8f8cba",
+        "tx": "3c71bdbccef250e607de5ad98ff2f93d6e752de05a9a701b42452fe16c789515",
         "msg": ""
       },
       {
         "label": "Loan: borrow the limit from the market priced by Curb",
         "ok": true,
-        "tx": "e68261538fea18b9c24bf8de3127b612f7b92d00b22b80a450c82191f0910f89",
+        "tx": "f0d46e382db58dfc881993074e60e0158b5d84fa935a9cdd04c3bb558f58385e",
         "msg": "93.84 USDC"
       },
       {
         "label": "Loan: post 100 shares in the market priced by the pair",
         "ok": true,
-        "tx": "bf6023c99a9f23028cb77e1f71224709fb398fb6872f95124bb319c30a343421",
+        "tx": "e069c074bc19febf38823056f79fe7aee8639526af6c9e94ba9a19a9a362011a",
         "msg": ""
       },
       {
         "label": "Loan: borrow the limit from the market priced by the pair",
         "ok": true,
-        "tx": "2d06f0e1c0575536ee44883936d4a40977a8c76eced08ad2864d9b964f370592",
+        "tx": "f519e4f3f103a27b368dfe7304a3a2411e9a734703ee546bd03f34a3a5b357b2",
         "msg": "94.62 USDC"
       },
       {
         "label": "Liquidate through Curb at NAV",
         "ok": true,
-        "tx": "9677559edb27b525b3a2792e3338558ab593da20eb4a7ddd6ce12006f4a36229",
+        "tx": "7427812785a48f13d3b8480cb49a779fd541eb36cbd2780c7495ff256acdde73",
         "msg": "sold 91.21 shares, repaid 93.84, bad debt 0.00"
       },
       {
         "label": "Liquidate into the thin pair",
         "ok": true,
-        "tx": "036879da188c2081dc0470b84e7e27696f3eb017a8da08272a83d4643f3d43bf",
+        "tx": "74cc6be08ac7d0f2e2f9c4dcba048299e902f322c64883de521bea3c8b7223e9",
         "msg": "sold 100.00 shares, repaid 9.55, bad debt 85.06"
       },
       {
         "label": "Cover the pair-priced market's bad debt",
         "ok": true,
-        "tx": "5dc0c637876d6d061c0de4a77a046f285fe77e39e3aff64cc6173be9882bbcad",
+        "tx": "e3bc8181b9108172fa22ef7cfc76bf3de388d31cdb7b69f8d3eb2534bfeecdfd",
         "msg": ""
       },
       {
         "label": "Put the pair back",
         "ok": true,
-        "tx": "2cd1fb5576b0d07440d9cd53f8c881cd565d448994a725e754a8877a57ebaf3c",
+        "tx": "486305c143002177fdb17299866516fbdf82db90efb0e4e515ff0259aa9a33b9",
         "msg": "9.61 USDC"
       },
       {
         "label": "Take back the shares Curb did not need",
         "ok": true,
-        "tx": "f7d0daf2e28df3a13b6b71df51e5eb2d3dd013a40fd142b698ebe41bb15b3a5b",
+        "tx": "799b976761cc9c0a8b28a607c58ca685877adcc12e35ec47ba7cf5cd1c1fd993",
         "msg": ""
       },
       {
         "label": "Return leftover USDC to the issuer's desk",
         "ok": true,
-        "tx": "9593929c4a6287be23c5825d4c62e6dfdeb1214e3b45264f1a570712ca515ffe",
-        "msg": "198.99 USDC"
+        "tx": "088258250ff3f67759ee89d9309a30251d8ecb2fa2676e940a359ca1a6b19ded",
+        "msg": "198.98 USDC"
       }
     ],
-    "runs": 201
+    "runs": 202
   }
 }
