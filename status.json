@@ -1,27 +1,27 @@
 {
-  "updated": "2026-12-28T16:46:54.127Z",
-  "runs": 315,
+  "updated": "2026-12-28T17:32:29.059Z",
+  "runs": 316,
   "passed": 235,
   "cycles": 315,
   "exits": 627,
   "transactions": 11993,
   "medianMinutes": 11.4,
   "last": {
-    "started": "2026-12-28T16:23:40.013Z",
-    "ok": true,
-    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52335986395"
+    "started": "2026-12-28T17:23:34.132Z",
+    "ok": false,
+    "actions": "https://github.com/0xdopewilly/curb/actions/runs/52346746393"
   },
   "rates": {
     "day": {
       "runs": 24,
-      "passed": 23
+      "passed": 22
     },
     "week": {
       "runs": 168,
       "passed": 159
     },
     "sinceFixes": {
-      "runs": 174,
+      "runs": 175,
       "passed": 165
     }
   },
